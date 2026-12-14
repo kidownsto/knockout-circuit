@@ -38,6 +38,20 @@ def detect_lan_ip() -> str:
     return "127.0.0.1"
 
 
+def _render_html_with_ads(file_path: Path) -> str:
+    html = file_path.read_text(encoding="utf-8")
+    client_id = os.environ.get("AD_CLIENT_ID", "").strip()
+    provider = os.environ.get("AD_PROVIDER", "none").strip().lower()
+    if client_id and provider in ("adsense", "auto", ""):
+        snippet = (
+            f'  <meta name="google-adsense-account" content="{client_id}" />\n'
+            f'  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={client_id}" crossorigin="anonymous"></script>\n'
+            "</head>"
+        )
+        html = html.replace("</head>", snippet, 1)
+    return html
+
+
 def create_app(port: int = 8000) -> web.Application:
     app = web.Application()
     manager = RoomManager()
@@ -46,8 +60,36 @@ def create_app(port: int = 8000) -> web.Application:
     app[LAN_IP_KEY] = lan_ip
     app[PORT_KEY] = port
 
-    async def index_handler(_request: web.Request) -> web.FileResponse:
-        return web.FileResponse(PUBLIC_DIR / "index.html")
+    async def index_handler(_request: web.Request) -> web.Response:
+        return web.Response(text=_render_html_with_ads(PUBLIC_DIR / "index.html"), content_type="text/html")
+
+    async def doc_page_handler(request: web.Request) -> web.Response:
+        name = request.path.lstrip("/")
+        target = PUBLIC_DIR / name
+        if not target.exists():
+            raise web.HTTPNotFound()
+        return web.Response(text=_render_html_with_ads(target), content_type="text/html")
+
+    async def ads_txt_handler(_request: web.Request) -> web.Response:
+        client_id = os.environ.get("AD_CLIENT_ID", "").strip()
+        pub_id = client_id[3:] if client_id.startswith("ca-") else client_id
+        if pub_id:
+            body = f"google.com, {pub_id}, DIRECT, f08c47fec0942fa0\n"
+        else:
+            body = "# Set AD_CLIENT_ID (e.g. ca-pub-XXXXXXXXXXXXXXXX) in Render Environment to populate ads.txt\n"
+        return web.Response(text=body, content_type="text/plain")
+
+    async def robots_txt_handler(request: web.Request) -> web.Response:
+        origin = f"{request.scheme}://{request.host}"
+        body = f"User-agent: *\nAllow: /\nSitemap: {origin}/sitemap.xml\n"
+        return web.Response(text=body, content_type="text/plain")
+
+    async def sitemap_xml_handler(request: web.Request) -> web.Response:
+        origin = f"{request.scheme}://{request.host}"
+        urls = ["/", "/about.html", "/privacy.html", "/terms.html"]
+        items = "".join(f"<url><loc>{origin}{u}</loc></url>" for u in urls)
+        xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{items}</urlset>'
+        return web.Response(text=xml, content_type="application/xml")
 
     async def health_handler(_request: web.Request) -> web.Response:
         return web.Response(text="ok")
@@ -290,6 +332,12 @@ def create_app(port: int = 8000) -> web.Application:
         return ws
 
     app.router.add_get("/", index_handler)
+    app.router.add_get("/about.html", doc_page_handler)
+    app.router.add_get("/privacy.html", doc_page_handler)
+    app.router.add_get("/terms.html", doc_page_handler)
+    app.router.add_get("/ads.txt", ads_txt_handler)
+    app.router.add_get("/robots.txt", robots_txt_handler)
+    app.router.add_get("/sitemap.xml", sitemap_xml_handler)
     app.router.add_get("/health", health_handler)
     app.router.add_get("/api/info", server_info_handler)
     app.router.add_get("/ws", ws_handler)

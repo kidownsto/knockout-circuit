@@ -20,13 +20,17 @@ export class AdManager {
 
     if (this.config.provider === "adsense" && this.config.clientId && !this._scriptLoaded) {
       this._scriptLoaded = true;
-      const sc = document.createElement("script");
-      sc.async = true;
-      sc.crossOrigin = "anonymous";
-      sc.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(
-        this.config.clientId
-      )}`;
-      document.head.appendChild(sc);
+      // Only append script dynamically if server didn't already inject it into <head>
+      const existing = document.querySelector('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]');
+      if (!existing) {
+        const sc = document.createElement("script");
+        sc.async = true;
+        sc.crossOrigin = "anonymous";
+        sc.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(
+          this.config.clientId
+        )}`;
+        document.head.appendChild(sc);
+      }
       window.adsbygoogle = window.adsbygoogle || [];
       window.adBreak =
         window.adBreak ||
