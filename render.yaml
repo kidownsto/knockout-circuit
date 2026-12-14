@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: knockout-circuit
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python run.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      # 광고 연동 시 아래 값을 Render 대시보드 Environment에서 설정하면 코드 수정 없이 자동 활성화됩니다.
+      - key: AD_PROVIDER
+        value: none
+      - key: AD_CLIENT_ID
+        value: ""
+      - key: AD_SLOT_BANNER
+        value: ""
+      - key: AD_SLOT_RESULT
+        value: ""

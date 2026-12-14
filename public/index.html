@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="설치 없이 링크 하나로 최대 8명 동시 접속! 16-bit 레트로 도트 감성 7종 실시간 서바이벌 멀티플레이어 웹 게임. 개인전·팀전, 비공개 지인방 및 공개방 지원!" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="서바이벌 8인의 전장 — 16-bit 실시간 멀티플레이어 웹 게임" />
+  <meta property="og:description" content="무너지는 타일·스모·무궁화꽃·레이저·왕관·의자뺏기·괴물추격전! 링크 하나로 최대 8명 무료 실시간 대전 & 꼴찌 공개 조롱!" />
+  <title>서바이벌 8인의 전장 — 16-BIT KNOCKOUT CIRCUIT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Landscape-only rotate prompt for mobile/tablet held vertically -->
+  <div id="portrait-lock-overlay" class="portrait-lock-overlay" aria-live="polite">
+    <div class="portrait-lock-card">
+      <div class="rotate-phone-icon">📱</div>
+      <h2>화면을 가로로 돌려주세요!</h2>
+      <p>서바이벌 8인의 전장은 <strong>PC 모니터 및 가로 모드 전용</strong>입니다.</p>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- 1. HOME / JOIN VIEW -->
+  <section id="view-home" class="view active">
+    <div class="home-shell">
+      <header class="hero">
+        <div class="hero-top-pills">
+          <span class="hero-badge">16-BIT REALTIME 8-PLAYER PARTY</span>
+          <span id="online-status-pill" class="online-pill">🟢 접속 중 0명 · 공개방 0개</span>
+        </div>
+        <h1 class="hero-title">서바이벌 <span>8인의 전장</span></h1>
+        <p class="hero-sub">설치 없이 링크로 최대 8명 동시 접속 · 공개 매칭 &amp; 지인 비공개방 · 7종 실시간 서바이벌</p>
+      </header>
+
+      <div class="home-grid">
+        <!-- Profile & Create/Join Card -->
+        <div class="card profile-card">
+          <h2 class="card-title">참가자 프로필</h2>
+          <div class="avatar-stage">
+            <div id="home-avatar-preview" class="avatar-preview">🦊</div>
+            <div class="name-input-wrap">
+              <label for="input-nickname">닉네임 (최대 10자)</label>
+              <input id="input-nickname" type="text" maxlength="10" placeholder="닉네임 입력 (예: 김대리)" autocomplete="off" />
+            </div>
+          </div>
+
+          <div class="picker-block">
+            <span class="picker-label">캐릭터 선택</span>
+            <div id="home-avatar-picker" class="picker-row"></div>
+          </div>
+
+          <div class="picker-block">
+            <span class="picker-label">대표 색상</span>
+            <div id="home-color-picker" class="picker-row"></div>
+          </div>
+
+          <div class="action-divider"></div>
+
+          <div class="join-actions">
+            <button id="btn-quick-join" class="btn btn-accent btn-lg">
+              ⚡ 빠른 참가 (공개방 자동 매칭)
+            </button>
+
+            <div class="create-split-row">
+              <button id="btn-create-public" class="btn btn-primary">
+                🌐 공개방 만들기
+              </button>
+              <button id="btn-create-private" class="btn btn-secondary">
+                🔒 비공개방 (지인용)
+              </button>
+            </div>
+
+            <div class="join-code-row">
+              <input id="input-room-code" type="text" maxlength="6" placeholder="비공개/방 코드 4자리" autocomplete="off" />
+              <button id="btn-join-room" class="btn btn-ghost">코드 입장</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Open Rooms & Controls Guide Card -->
+        <div class="card info-card">
+          <div class="card-header-row">
+            <h2 class="card-title">🌐 열려 있는 공개방</h2>
+            <button id="btn-refresh-rooms" class="btn btn-ghost btn-sm">🔄 새로고침</button>
+          </div>
+          <div id="open-rooms-list" class="open-rooms-list">
+            <div class="empty-hint">현재 열려 있는 공개방이 없습니다. 빠른 참가를 눌러 첫 방을 열어보세요!</div>
+          </div>
+
+          <div class="lan-banner">
+            <div id="home-share-label" class="lan-banner-label">🌐 친구·가족에게 사이트 링크 공유</div>
+            <div class="lan-banner-row">
+              <code id="home-lan-url">불러오는 중...</code>
+              <button id="btn-copy-home-url" class="btn btn-ghost btn-sm">복사</button>
+            </div>
+          </div>
+
+          <div class="mini-guide">
+            <h3>🎮 기본 조작 (7종 게임 공통)</h3>
+            <div class="guide-chips">
+              <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 <kbd>방향키</kbd> 이동</span>
+              <span><kbd>Space</kbd> / <kbd>클릭</kbd> 대시 · 밀치기</span>
+              <span>📱 모바일 가로모드 조이스틱 지원</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Non-intrusive Ad Banner Slot & Legal/Guide Footer -->
+      <div id="ad-slot-home" class="ad-banner-wrap"></div>
+      <footer class="site-footer">
+        <a href="/about.html" target="_blank">📖 게임 소개 &amp; 7종 규칙 가이드</a>
+        <span>·</span>
+        <a href="/privacy.html" target="_blank">개인정보처리방침</a>
+        <span>·</span>
+        <a href="/terms.html" target="_blank">이용약관</a>
+      </footer>
+    </div>
+  </section>
+
+  <!-- 2. LOBBY VIEW -->
+  <section id="view-lobby" class="view">
+    <div class="lobby-shell">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="brand-mini">🏆 서바이벌 8인의 전장</span>
+          <div class="room-code-pill">
+            방 코드 <strong id="lobby-room-code">----</strong>
+          </div>
+          <span id="lobby-visibility-badge" class="vis-badge public">🌐 공개방</span>
+          <button id="btn-toggle-visibility" class="btn btn-ghost btn-sm hidden" title="공개/비공개 전환">🔒 비공개로 전환</button>
+          <button id="btn-copy-invite" class="btn btn-accent btn-sm">🔗 초대 링크 복사</button>
+        </div>
+        <div class="topbar-right">
+          <button class="btn btn-ghost btn-sm btn-mute-toggle" title="효과음 켜기/끄기">🔊 효과음 ON</button>
+          <button id="btn-leave-room" class="btn btn-danger btn-sm">나가기</button>
+        </div>
+      </header>
+
+      <div class="lobby-grid">
+        <!-- Left: 8-Slot Roster -->
+        <div class="card roster-card">
+          <div class="card-header-row">
+            <h2 class="card-title">참가자 <span id="lobby-player-count" class="count-badge">0 / 8</span></h2>
+            <div id="host-roster-tools" class="btn-row">
+              <button id="btn-add-bot" class="btn btn-secondary btn-sm">🤖 AI 봇 추가</button>
+              <button id="btn-remove-bot" class="btn btn-ghost btn-sm">봇 제거</button>
+              <button id="btn-shuffle-teams" class="btn btn-ghost btn-sm hidden">🔀 팀 랜덤 섞기</button>
+            </div>
+          </div>
+
+          <div id="lobby-roster" class="roster-grid"></div>
+
+          <div id="lobby-team-hint" class="team-hint hidden">
+            💡 팀전 모드입니다! 각 플레이어 카드의 팀 버튼을 눌러 원하는 팀으로 이동하거나 '팀 랜덤 섞기'를 사용하세요.
+          </div>
+        </div>
+
+        <!-- Right: Settings & Chat -->
+        <div class="lobby-side">
+          <div class="card settings-card">
+            <div class="card-header-row">
+              <h2 class="card-title">경기 설정</h2>
+              <span id="host-status-label" class="host-tag">방장 전용</span>
+            </div>
+
+            <div class="setting-group">
+              <label>대전 모드</label>
+              <div id="mode-selector" class="segmented">
+                <button data-mode="ffa" class="seg-btn active">개인전 (FFA)</button>
+                <button data-mode="team2" class="seg-btn">2팀전 (4v4)</button>
+                <button data-mode="team4" class="seg-btn">4팀전 (2v2)</button>
+              </div>
+            </div>
+
+            <div class="setting-group">
+              <label>라운드 종목 선택 (<span id="selected-game-count">5</span>라운드)</label>
+              <div id="game-checklist" class="game-checklist"></div>
+            </div>
+
+            <div class="setting-group">
+              <label for="input-penalty">꼴찌 내기 배지 문구 (시상식 표시)</label>
+              <input id="input-penalty" type="text" maxlength="30" placeholder="예: 커피 사기 당첨! ☕" />
+            </div>
+
+            <button id="btn-start-match" class="btn btn-primary btn-lg full-width">
+              🚀 게임 시작!
+            </button>
+            <div id="guest-wait-msg" class="guest-wait hidden">방장이 게임을 시작할 때까지 잠시 기다려주세요...</div>
+          </div>
+
+          <div class="card chat-card">
+            <h3 class="card-title-sm">💬 대기실 채팅</h3>
+            <div id="chat-log" class="chat-log"></div>
+            <form id="chat-form" class="chat-form">
+              <input id="chat-input" type="text" maxlength="100" placeholder="메시지 입력 후 Enter..." autocomplete="off" />
+              <button type="submit" class="btn btn-secondary btn-sm">전송</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. IN-GAME ARENA VIEW -->
+  <section id="view-game" class="view">
+    <div class="game-shell">
+      <header class="game-hud-top">
+        <div class="hud-left">
+          <span id="hud-round-badge" class="round-pill">R1 / 5</span>
+          <span id="hud-game-title" class="hud-game-title">무너지는 타일</span>
+          <span id="hud-mode-badge" class="mode-pill">개인전</span>
+        </div>
+
+        <div class="hud-center">
+          <div id="hud-timer" class="hud-timer">45.0</div>
+          <div id="hud-special-pill" class="special-pill hidden"></div>
+        </div>
+
+        <div class="hud-right">
+          <div class="dash-meter-wrap" title="대시 쿨타임 (Space / 마우스 클릭)">
+            <span class="dash-label">DASH</span>
+            <div class="dash-bar"><div id="hud-dash-fill" class="dash-fill"></div></div>
+          </div>
+          <button id="btn-touch-toggle" class="btn btn-ghost btn-sm" title="터치 조이스틱 켜기/끄기">🕹️</button>
+          <button class="btn btn-ghost btn-sm btn-mute-toggle">🔊</button>
+        </div>
+      </header>
+
+      <div class="game-main-row">
+        <div class="canvas-stage">
+          <canvas id="game-canvas" width="960" height="600"></canvas>
+
+          <!-- Round Intro Overlay -->
+          <div id="intro-overlay" class="intro-overlay hidden">
+            <div class="intro-card">
+              <div id="intro-round-label" class="intro-round">ROUND 1 / 5</div>
+              <div id="intro-icon" class="intro-icon">⬡</div>
+              <h2 id="intro-title" class="intro-title">무너지는 타일</h2>
+              <p id="intro-summary" class="intro-summary"></p>
+              <div id="intro-tip" class="intro-tip"></div>
+              <div id="intro-countdown" class="intro-countdown">3</div>
+            </div>
+          </div>
+
+          <!-- Spectator Notice -->
+          <div id="spectator-banner" class="spectator-banner hidden">
+            👀 관전 중 — 다음 라운드부터 자동 참가합니다!
+          </div>
+
+          <!-- Floating Kill/Event Feed -->
+          <div id="game-feed" class="game-feed"></div>
+        </div>
+
+        <!-- Live Scoreboard Sidebar -->
+        <aside class="live-sidebar">
+          <div id="live-team-summary" class="live-team-summary hidden"></div>
+          <h3 class="sidebar-heading">실시간 현황</h3>
+          <div id="live-player-list" class="live-player-list"></div>
+          <div class="emote-dock">
+            <span class="emote-label">이모티콘</span>
+            <div class="emote-btns">
+              <button data-emote="1" class="emote-btn" title="단축키 1">🔥<small>1</small></button>
+              <button data-emote="2" class="emote-btn" title="단축키 2">😂<small>2</small></button>
+              <button data-emote="3" class="emote-btn" title="단축키 3">😱<small>3</small></button>
+              <button data-emote="4" class="emote-btn" title="단축키 4">💪<small>4</small></button>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Mobile / Tablet Multitouch Controls (auto-shown on touch devices or via 🕹️ toggle) -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div id="touch-joy-zone" class="touch-joy-zone" aria-label="이동 조이스틱">
+          <div class="joy-base">
+            <div class="joy-cross-h"></div>
+            <div class="joy-cross-v"></div>
+            <div id="touch-joy-knob" class="joy-knob"></div>
+          </div>
+        </div>
+        <div class="touch-action-zone">
+          <div class="touch-mini-emotes">
+            <button data-emote="1" class="touch-emote-btn" type="button">🔥</button>
+            <button data-emote="2" class="touch-emote-btn" type="button">😂</button>
+            <button data-emote="3" class="touch-emote-btn" type="button">😱</button>
+            <button data-emote="4" class="touch-emote-btn" type="button">💪</button>
+          </div>
+          <button id="btn-touch-dash" class="touch-dash-btn ready" type="button">
+            <span>DASH</span>
+            <small id="touch-dash-sub">READY</small>
+          </button>
+        </div>
+      </div>
+
+      <footer class="game-controls-bar">
+        <span><kbd>WASD</kbd> / <kbd>방향키</kbd> 이동</span>
+        <span><kbd>Space</kbd> / <kbd>Shift</kbd> / <kbd>좌클릭</kbd> 대시 &amp; 밀치기</span>
+        <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> 리액션</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- 4. ROUND RESULT VIEW -->
+  <section id="view-result" class="view">
+    <div class="result-shell">
+      <div class="result-header">
+        <div id="result-round-tag" class="hero-badge">ROUND 1 RESULT</div>
+        <h2 id="result-game-title" class="result-title">무너지는 타일 정산</h2>
+        <div class="result-timer-row">
+          <span>다음 단계까지 <strong id="result-countdown">6</strong>초</span>
+          <button id="btn-skip-result" class="btn btn-secondary btn-sm hidden">⏭ 바로 진행</button>
+        </div>
+      </div>
+
+      <div id="result-team-cards" class="result-team-cards hidden"></div>
+
+      <div class="result-tables-grid">
+        <div class="card">
+          <h3 class="card-title">이번 라운드 순위</h3>
+          <div id="result-round-table" class="standings-list"></div>
+        </div>
+        <div class="card">
+          <h3 class="card-title">종합 누적 순위</h3>
+          <div id="result-overall-table" class="standings-list"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. FINAL PODIUM (LAST-PLACE ROAST FINALE) VIEW -->
+  <section id="view-podium" class="view">
+    <canvas id="confetti-canvas" class="confetti-canvas"></canvas>
+    <div class="podium-shell">
+      <!-- Tiny understated Top 1-3 bar -->
+      <div id="podium-mini-winners" class="mini-winners-bar"></div>
+
+      <!-- Main Giant Last-Place Roast Stage! -->
+      <div id="podium-shame-stage" class="shame-arena"></div>
+
+      <div class="card podium-full-card">
+        <h3 class="card-title">전체 최종 기록</h3>
+        <div id="podium-full-list" class="standings-list"></div>
+      </div>
+
+      <div id="ad-slot-podium" class="ad-banner-wrap"></div>
+
+      <div class="podium-footer">
+        <button id="btn-return-lobby" class="btn btn-primary btn-lg hidden">🔁 로비로 돌아가기 (한 판 더!)</button>
+        <div id="podium-guest-wait" class="guest-wait hidden">방장이 로비로 돌아가길 기다리는 중...</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Rewarded Unlock Modal for Special Pixel Characters (Knight / Astronaut) -->
+  <div id="reward-modal" class="reward-modal hidden">
+    <div class="reward-card">
+      <div class="hero-badge">🎬 SPONSOR REWARD</div>
+      <h3>스페셜 도트 캐릭터 해금 중!</h3>
+      <p><strong>⚔️ 황금 기사</strong> &amp; <strong>🚀 우주인</strong> 캐릭터를 무료로 해금하고 있습니다.</p>
+      <div id="reward-countdown" class="reward-countdown">3</div>
+      <small>실제 광고 SDK(AdSense H5) 연동 시 짧은 보상형 광고가 이 자리에 재생됩니다.</small>
+      <div style="margin-top:14px">
+        <button id="btn-reward-cancel" class="btn btn-ghost btn-sm" type="button">취소</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
