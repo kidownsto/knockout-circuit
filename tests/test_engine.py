@@ -286,8 +286,8 @@ def test_public_private_rooms_quick_join_kick_and_moderation():
     async def scenario():
         app = create_app(port=8000)
         async with TestClient(TestServer(app)) as client:
-            # Legal & guide pages return 200 OK
-            for path in ("/about.html", "/privacy.html", "/terms.html"):
+            # Legal, guide, and AdSense SEO endpoints return 200 OK
+            for path in ("/about.html", "/privacy.html", "/terms.html", "/ads.txt", "/robots.txt", "/sitemap.xml"):
                 r = await client.get(path)
                 assert r.status == 200
 
@@ -337,5 +337,20 @@ def test_public_private_rooms_quick_join_kick_and_moderation():
             await ws_priv.close()
             await ws_pub1.close()
             await ws_pub2.close()
+
+    asyncio.run(scenario())
+
+
+def test_adsense_head_injection_and_ads_txt(monkeypatch):
+    async def scenario():
+        monkeypatch.setenv("AD_PROVIDER", "adsense")
+        monkeypatch.setenv("AD_CLIENT_ID", "ca-pub-1234567890123456")
+        app = create_app(port=8000)
+        async with TestClient(TestServer(app)) as client:
+            html = await (await client.get("/")).text()
+            assert 'name="google-adsense-account" content="ca-pub-1234567890123456"' in html
+            assert "adsbygoogle.js?client=ca-pub-1234567890123456" in html
+            ads_txt = await (await client.get("/ads.txt")).text()
+            assert "google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0" in ads_txt
 
     asyncio.run(scenario())

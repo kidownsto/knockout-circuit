@@ -79,13 +79,17 @@ def create_app(port: int = 8000) -> web.Application:
             body = "# Set AD_CLIENT_ID (e.g. ca-pub-XXXXXXXXXXXXXXXX) in Render Environment to populate ads.txt\n"
         return web.Response(text=body, content_type="text/plain")
 
+    def _public_origin(request: web.Request) -> str:
+        proto = request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip()
+        return f"{proto}://{request.host}"
+
     async def robots_txt_handler(request: web.Request) -> web.Response:
-        origin = f"{request.scheme}://{request.host}"
+        origin = _public_origin(request)
         body = f"User-agent: *\nAllow: /\nSitemap: {origin}/sitemap.xml\n"
         return web.Response(text=body, content_type="text/plain")
 
     async def sitemap_xml_handler(request: web.Request) -> web.Response:
-        origin = f"{request.scheme}://{request.host}"
+        origin = _public_origin(request)
         urls = ["/", "/about.html", "/privacy.html", "/terms.html"]
         items = "".join(f"<url><loc>{origin}{u}</loc></url>" for u in urls)
         xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{items}</urlset>'
