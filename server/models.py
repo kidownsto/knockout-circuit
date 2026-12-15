@@ -20,7 +20,8 @@ PLAYER_COLORS = [
     {"name": "라임", "hex": "#70E000", "dark": "#3F7D00"},
 ]
 
-AVATARS = ["🦊", "🐻", "🐱", "🐸", "🐼", "🦁", "🐙", "🤖", "⚔️", "🚀"]
+# 9 quirky/meme base characters + 3 deluxe hidden characters (indices 9..11)
+AVATARS = ["☕", "🧻", "💼", "😎", "🍙", "💩", "🌵", "🗿", "🚀", "⚔️", "🐉", "🐰"]
 
 BAD_WORDS = [
     "시발", "씨발", "ㅅㅂ", "ㅆㅂ", "병신", "ㅂㅅ", "개새끼", "새끼", "존나", "ㅈㄴ",

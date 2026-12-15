@@ -119,16 +119,21 @@
         <div class="card profile-card">
           <h2 class="card-title">참가자 프로필</h2>
           <div class="avatar-stage">
-            <div id="home-avatar-preview" class="avatar-preview">🦊</div>
+            <div id="home-avatar-preview" class="avatar-preview">☕</div>
             <div class="name-input-wrap">
               <label for="input-nickname">닉네임 (최대 10자)</label>
               <input id="input-nickname" type="text" maxlength="10" placeholder="닉네임 입력 (예: 김대리)" autocomplete="off" />
             </div>
           </div>
 
+          <div id="home-avatar-meta" class="avatar-meta-bar">
+            <strong>☕ 걸어다니는 아아</strong>
+            <span>커피내기 상징 · 얼음 동동 빨대 질주</span>
+          </div>
+
           <div class="picker-block">
-            <span class="picker-label">캐릭터 선택</span>
-            <div id="home-avatar-picker" class="picker-row"></div>
+            <span class="picker-label">캐릭터 선택 (기본 9종 + ★ 히든 3종 · 전용 오라/트레일)</span>
+            <div id="home-avatar-picker" class="picker-row avatar-picker-grid"></div>
           </div>
 
           <div class="picker-block">
@@ -470,12 +475,12 @@
     </div>
   </section>
 
-  <!-- Rewarded Unlock Modal for Special Pixel Characters (Knight / Astronaut) -->
+  <!-- Rewarded Unlock Modal for 3 Deluxe Hidden Pixel Characters -->
   <div id="reward-modal" class="reward-modal hidden">
     <div class="reward-card">
       <div class="hero-badge">🎬 SPONSOR REWARD</div>
-      <h3>스페셜 도트 캐릭터 해금 중!</h3>
-      <p><strong>⚔️ 황금 기사</strong> &amp; <strong>🚀 우주인</strong> 캐릭터를 무료로 해금하고 있습니다.</p>
+      <h3>히든 도트 캐릭터 3종 해금 중!</h3>
+      <p><strong>⚔️ 황금 기사</strong> · <strong>🐉 픽셀 드래곤</strong> · <strong>🐰 우사기(짭)</strong> (+ 전용 오라·대시 이펙트!)를 무료로 해금하고 있습니다.</p>
       <div id="reward-countdown" class="reward-countdown">3</div>
       <small>실제 광고 SDK(AdSense H5) 연동 시 짧은 보상형 광고가 이 자리에 재생됩니다.</small>
       <div style="margin-top:14px">

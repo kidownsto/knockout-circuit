@@ -3,7 +3,7 @@ import { SoundEngine } from "./audio.js";
 import { InputController } from "./input.js";
 import { ArenaRenderer } from "./renderer.js";
 import { buildRoastShareText, saveRoastImage } from "./share.js";
-import { getCharacterName, isSpecialCharacter, sprites } from "./sprites.js";
+import { getCharacterMeta, getCharacterName, isSpecialCharacter, sprites } from "./sprites.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -40,7 +40,7 @@ let homePreviewStep = 0;
 
 function spriteImgHtml(avatarIdx, colorHex, pose = "idle", cls = "pixel-sprite") {
   const src = sprites.getCharacterDataUrl(avatarIdx ?? 0, colorHex || "#ff4d6d", pose, 3);
-  return `<img class="${cls}" src="${src}" alt="character" />`;
+  return `<img class="${cls}" src="${src}" alt="${getCharacterName(avatarIdx ?? 0)}" />`;
 }
 
 // ==================== HELPERS ====================
@@ -366,20 +366,29 @@ function renderHomePickers(info) {
   updateHomePreviewSprite(curColor);
   if (!homePreviewTimer) {
     homePreviewTimer = setInterval(() => {
-      homePreviewStep = (homePreviewStep + 1) % 2;
+      homePreviewStep = (homePreviewStep + 1) % 4;
       const cols = state.serverInfo?.colors || [];
       const hex = cols[state.profile.colorIdx % Math.max(1, cols.length)]?.hex || "#ff4d6d";
       updateHomePreviewSprite(hex);
-    }, 260);
+    }, 300);
   }
 }
 
 function updateHomePreviewSprite(colorHex) {
   const preview = $("home-avatar-preview");
   if (!preview) return;
-  const pose = homePreviewStep === 0 ? "walk1" : "walk2";
+  const poses = ["walk1", "walk2", "walk1", "dash"];
+  const pose = poses[homePreviewStep % poses.length];
+  const meta = getCharacterMeta(state.profile.avatarIdx);
   preview.innerHTML = spriteImgHtml(state.profile.avatarIdx, colorHex, pose);
-  preview.style.borderColor = colorHex;
+  preview.style.borderColor = meta.special ? "#ffcc00" : colorHex;
+  preview.classList.toggle("is-special", Boolean(meta.special));
+
+  const metaEl = $("home-avatar-meta");
+  if (metaEl) {
+    metaEl.classList.toggle("is-special", Boolean(meta.special));
+    metaEl.innerHTML = `<strong>${meta.icon} ${escapeHtml(meta.name)}</strong><span>${escapeHtml(meta.tag)}</span>`;
+  }
 }
 
 function renderOpenRooms(rooms) {

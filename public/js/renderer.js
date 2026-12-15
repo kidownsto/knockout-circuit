@@ -3,7 +3,7 @@
  * Features animated walking/running/dashing pixel characters, pixel-art maps,
  * square pixel particles, and crisp pixel-grid aesthetics.
  */
-import { sprites } from "./sprites.js";
+import { getCharacterMeta, sprites } from "./sprites.js";
 
 const WORLD_W = 960;
 const WORLD_H = 600;
@@ -108,11 +108,22 @@ export class ArenaRenderer {
   _handleEvents(events) {
     for (const ev of events) {
       switch (ev.type) {
-        case "dash":
-          this.rings.push({ x: ev.x, y: ev.y, r: 10, maxR: 38, color: "#4dabf7", life: 0.24, maxLife: 0.24 });
-          this._burst(ev.x, ev.y, "#a5d8ff", 8, 125);
+        case "dash": {
+          const dp = this.currPlayers.get(ev.pid);
+          const meta = dp ? getCharacterMeta(dp.avatarIdx ?? 0) : null;
+          if (meta && meta.special && meta.trailColors) {
+            const c0 = meta.trailColors[0];
+            const c1 = meta.trailColors[1] || c0;
+            this.rings.push({ x: ev.x, y: ev.y, r: 10, maxR: 46, color: c0, life: 0.28, maxLife: 0.28 });
+            this._burst(ev.x, ev.y, c0, 7, 155);
+            this._burst(ev.x, ev.y, c1, 6, 120);
+          } else {
+            this.rings.push({ x: ev.x, y: ev.y, r: 10, maxR: 38, color: "#4dabf7", life: 0.24, maxLife: 0.24 });
+            this._burst(ev.x, ev.y, "#a5d8ff", 8, 125);
+          }
           if (ev.pid === this.myId) this.sound.dash();
           break;
+        }
         case "bump":
           this._burst(ev.x, ev.y, "#ffcc00", ev.heavy ? 14 : 6, ev.heavy ? 220 : 110);
           this.rings.push({ x: ev.x, y: ev.y, r: 8, maxR: 48, color: "#ffcc00", life: 0.22, maxLife: 0.22 });
@@ -275,8 +286,20 @@ export class ArenaRenderer {
           st.phase += dt * (5.2 + speed * 0.042);
           st.dustCd -= dt;
           if (st.dustCd <= 0) {
-            st.dustCd = p.dashing ? 0.05 : 0.18;
-            this._spawnStepDust(p.x, p.y, p.dashing ? "#74c0fc" : "#d8dee9");
+            const meta = getCharacterMeta(p.avatarIdx ?? 0);
+            if (meta.special && meta.trailColors) {
+              // Deluxe hidden character custom colored sparkle trail!
+              st.dustCd = p.dashing ? 0.032 : 0.11;
+              const col = meta.trailColors[Math.floor(Math.random() * meta.trailColors.length)];
+              this._spawnStepDust(p.x, p.y, col);
+              if (p.dashing) {
+                const col2 = meta.trailColors[(Math.floor(Math.random() * meta.trailColors.length) + 1) % meta.trailColors.length];
+                this._spawnStepDust(p.x + (Math.random() - 0.5) * 14, p.y - 4, col2);
+              }
+            } else {
+              st.dustCd = p.dashing ? 0.05 : 0.18;
+              this._spawnStepDust(p.x, p.y, p.dashing ? "#74c0fc" : "#d8dee9");
+            }
           }
         } else {
           st.phase = 0;
@@ -1374,8 +1397,9 @@ export class ArenaRenderer {
         : 0;
 
     const suitColor = p.teamColor || p.color;
+    const meta = getCharacterMeta(p.avatarIdx ?? 0);
     const spr = sprites.getCharacter(p.avatarIdx ?? 0, suitColor, pose);
-    const baseSize = Math.max(36, Math.round(p.r * 2.55));
+    const baseSize = Math.max(42, Math.round(p.r * 2.85));
     const drawSize = Math.max(8, Math.round(baseSize * fallScale));
 
     ctx.save();
@@ -1450,6 +1474,23 @@ export class ArenaRenderer {
     }
     ctx.drawImage(spr, -Math.round(drawSize / 2), -Math.round(drawSize * 0.58), drawSize, drawSize);
     ctx.restore();
+
+    // Deluxe Hidden Character orbiting pixel sparkles (visual flair only, zero hitbox change!)
+    if (meta.special && meta.auraColors && p.alive) {
+      const a1 = now * 0.0042 + (p.avatarIdx || 0);
+      const a2 = a1 + Math.PI;
+      const radX = Math.round(drawSize * 0.52);
+      const radY = Math.round(drawSize * 0.36);
+      const cy = ry - Math.round(drawSize * 0.12) - jumpLift;
+      const s1x = Math.round(rx + Math.cos(a1) * radX);
+      const s1y = Math.round(cy + Math.sin(a1) * radY);
+      const s2x = Math.round(rx + Math.cos(a2) * radX);
+      const s2y = Math.round(cy + Math.sin(a2) * radY);
+      ctx.fillStyle = meta.auraColors[0];
+      ctx.fillRect(s1x - 2, s1y - 2, 5, 5);
+      ctx.fillStyle = meta.auraColors[1] || "#ffffff";
+      ctx.fillRect(s2x - 2, s2y - 2, 4, 4);
+    }
 
     // Pixel Crown hovering above head
     if (p.crown && p.alive) {
