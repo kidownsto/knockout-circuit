@@ -18,3 +18,7 @@ services:
         sync: false
       - key: AD_SLOT_RESULT
         sync: false
+      - key: GA_MEASUREMENT_ID
+        sync: false
+      - key: STATS_BASE_PLAYS
+        sync: false

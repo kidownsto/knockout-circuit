@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import os
+import random
+import re
 import socket
 import uuid
 from pathlib import Path
@@ -10,11 +12,16 @@ from aiohttp import WSMsgType, web
 
 from server.models import AVATARS, GAME_CATALOG, MAX_PLAYERS, PLAYER_COLORS, TEAMS
 from server.room import Room, RoomManager
+from server.stats import StatsTracker
 
-PUBLIC_DIR = Path(__file__).resolve().parent.parent / "public"
+BASE_DIR = Path(__file__).resolve().parent.parent
+PUBLIC_DIR = BASE_DIR / "public"
+DATA_DIR = BASE_DIR / "data"
 MANAGER_KEY = web.AppKey("manager", RoomManager)
+STATS_KEY = web.AppKey("stats", StatsTracker)
 LAN_IP_KEY = web.AppKey("lan_ip", str)
 PORT_KEY = web.AppKey("port", int)
+_GA_ID_RE = re.compile(r"^[A-Za-z0-9-]{4,32}$")
 
 
 def detect_lan_ip() -> str:
@@ -38,37 +45,50 @@ def detect_lan_ip() -> str:
     return "127.0.0.1"
 
 
-def _render_html_with_ads(file_path: Path) -> str:
+def _render_html_with_integrations(file_path: Path) -> str:
     html = file_path.read_text(encoding="utf-8")
+    snippets: list[str] = []
+
     client_id = os.environ.get("AD_CLIENT_ID", "").strip()
     provider = os.environ.get("AD_PROVIDER", "none").strip().lower()
     if client_id and provider in ("adsense", "auto", ""):
-        snippet = (
-            f'  <meta name="google-adsense-account" content="{client_id}" />\n'
-            f'  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={client_id}" crossorigin="anonymous"></script>\n'
-            "</head>"
+        snippets.append(f'  <meta name="google-adsense-account" content="{client_id}" />')
+        snippets.append(
+            f'  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={client_id}" crossorigin="anonymous"></script>'
         )
-        html = html.replace("</head>", snippet, 1)
+
+    ga_id = os.environ.get("GA_MEASUREMENT_ID", "").strip()
+    if ga_id and _GA_ID_RE.match(ga_id):
+        snippets.append(f'  <script async src="https://www.googletagmanager.com/gtag/js?id={ga_id}"></script>')
+        snippets.append(
+            "  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}"
+            f"gtag('js',new Date());gtag('config','{ga_id}');</script>"
+        )
+
+    if snippets:
+        html = html.replace("</head>", "\n".join(snippets) + "\n</head>", 1)
     return html
 
 
-def create_app(port: int = 8000) -> web.Application:
+def create_app(port: int = 8000, stats_path: Path | None = None) -> web.Application:
     app = web.Application()
     manager = RoomManager()
+    stats = StatsTracker(stats_path if stats_path is not None else (DATA_DIR / "stats.json"))
     lan_ip = detect_lan_ip()
     app[MANAGER_KEY] = manager
+    app[STATS_KEY] = stats
     app[LAN_IP_KEY] = lan_ip
     app[PORT_KEY] = port
 
     async def index_handler(_request: web.Request) -> web.Response:
-        return web.Response(text=_render_html_with_ads(PUBLIC_DIR / "index.html"), content_type="text/html")
+        return web.Response(text=_render_html_with_integrations(PUBLIC_DIR / "index.html"), content_type="text/html")
 
     async def doc_page_handler(request: web.Request) -> web.Response:
         name = request.path.lstrip("/")
         target = PUBLIC_DIR / name
         if not target.exists():
             raise web.HTTPNotFound()
-        return web.Response(text=_render_html_with_ads(target), content_type="text/html")
+        return web.Response(text=_render_html_with_integrations(target), content_type="text/html")
 
     async def ads_txt_handler(_request: web.Request) -> web.Response:
         client_id = os.environ.get("AD_CLIENT_ID", "").strip()
@@ -110,6 +130,7 @@ def create_app(port: int = 8000) -> web.Application:
                 "maxPlayers": MAX_PLAYERS,
                 "onlineCount": manager.online_count(),
                 "publicRoomCount": len(public_rooms),
+                "stats": stats.snapshot(),
                 "rooms": public_rooms,
                 "colors": PLAYER_COLORS,
                 "avatars": AVATARS,
@@ -197,6 +218,49 @@ def create_app(port: int = 8000) -> web.Application:
                                 "code": room.code,
                                 "isPublic": room.config.is_public,
                                 "quickCreated": created_new,
+                                "lanUrl": f"http://{lan_ip}:{port}/?room={room.code}",
+                            }
+                        )
+                        await room.broadcast_room_state()
+
+                    elif mtype == "solo_demo":
+                        if current_room:
+                            current_room.remove_player(player_id)
+                            await current_room.broadcast_room_state()
+                            manager.cleanup_room(current_room.code)
+                        room = manager.create_room(is_public=False)
+                        player, err = room.add_human(
+                            player_id,
+                            data.get("name", ""),
+                            ws,
+                            data.get("colorIdx"),
+                            data.get("avatarIdx"),
+                        )
+                        if err or not player:
+                            await send_err(err or "혼자 체험 시작 실패")
+                            continue
+                        # Fill 7 smart AI bots for an instant full 8-player party demo!
+                        while len(room.players) < MAX_PLAYERS:
+                            if not room.add_bot():
+                                break
+                        # Pick a brisk 3-round medley so solo visitors quickly reach the Last-Place Roast Finale!
+                        all_ids = list(GAME_CATALOG.keys())
+                        demo_games = random.sample(all_ids, k=min(3, len(all_ids)))
+                        room.config.selected_games = demo_games
+                        room.config.penalty_text = "AI 봇한테 진 사람 커피 사기! ☕"
+                        current_room = room
+                        ok, start_err = room.start_match()
+                        if not ok:
+                            await send_err(start_err or "체험 게임을 시작할 수 없습니다.")
+                            continue
+                        stats.record_match_start(is_solo=True)
+                        await ws.send_json(
+                            {
+                                "type": "joined",
+                                "playerId": player_id,
+                                "code": room.code,
+                                "isPublic": False,
+                                "soloDemo": True,
                                 "lanUrl": f"http://{lan_ip}:{port}/?room={room.code}",
                             }
                         )
@@ -312,6 +376,7 @@ def create_app(port: int = 8000) -> web.Application:
                             if not ok:
                                 await send_err(err or "게임을 시작할 수 없습니다.")
                             else:
+                                stats.record_match_start(is_solo=len(current_room.human_players()) <= 1)
                                 await current_room.broadcast_room_state()
 
                     elif mtype == "skip_result":

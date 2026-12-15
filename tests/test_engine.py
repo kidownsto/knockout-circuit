@@ -345,12 +345,64 @@ def test_adsense_head_injection_and_ads_txt(monkeypatch):
     async def scenario():
         monkeypatch.setenv("AD_PROVIDER", "adsense")
         monkeypatch.setenv("AD_CLIENT_ID", "ca-pub-1234567890123456")
+        monkeypatch.setenv("GA_MEASUREMENT_ID", "G-TEST123456")
         app = create_app(port=8000)
         async with TestClient(TestServer(app)) as client:
             html = await (await client.get("/")).text()
             assert 'name="google-adsense-account" content="ca-pub-1234567890123456"' in html
             assert "adsbygoogle.js?client=ca-pub-1234567890123456" in html
+            assert "googletagmanager.com/gtag/js?id=G-TEST123456" in html
+            assert 'property="og:image" content="https://8inparty.kr/og-image.png"' in html
+            assert '"@type": "VideoGame"' in html
+            assert '"@type": "FAQPage"' in html
+
+            about_html = await (await client.get("/about.html")).text()
+            assert "자주 묻는 질문" in about_html
+            assert "커피내기" in about_html
+
+            og_resp = await client.get("/og-image.png")
+            assert og_resp.status == 200
+            assert "image/png" in og_resp.headers.get("Content-Type", "")
+            og_bytes = await og_resp.read()
+            assert og_bytes[:8] == b"\x89PNG\r\n\x1a\n"
+
             ads_txt = await (await client.get("/ads.txt")).text()
             assert "google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0" in ads_txt
+
+    asyncio.run(scenario())
+
+
+def test_solo_demo_and_play_stats_counter(tmp_path):
+    async def scenario():
+        stats_file = tmp_path / "stats.json"
+        app = create_app(port=8000, stats_path=stats_file)
+        async with TestClient(TestServer(app)) as client:
+            info0 = await (await client.get("/api/info")).json()
+            assert info0["stats"]["todayPlays"] == 0
+            assert info0["stats"]["totalPlays"] == 0
+
+            ws = await client.ws_connect("/ws")
+            await ws.send_json({"type": "solo_demo", "name": "체험유저"})
+            joined = await ws.receive_json()
+            assert joined["type"] == "joined"
+            assert joined["soloDemo"] is True
+            assert joined["isPublic"] is False
+
+            room_state = await ws.receive_json()
+            assert room_state["type"] == "room_state"
+            assert room_state["phase"] == "INTRO"
+            assert len(room_state["players"]) == 8
+            assert sum(1 for p in room_state["players"] if p["isBot"]) == 7
+            assert len(room_state["config"]["selectedGames"]) == 3
+
+            # Solo demo room stays private and increments today/total play counters
+            info1 = await (await client.get("/api/info")).json()
+            assert info1["publicRoomCount"] == 0
+            assert info1["stats"]["todayPlays"] == 1
+            assert info1["stats"]["totalPlays"] == 1
+            assert info1["stats"]["soloPlays"] == 1
+            assert stats_file.exists()
+
+            await ws.close()
 
     asyncio.run(scenario())

@@ -2,6 +2,7 @@ import { AdManager } from "./ads.js";
 import { SoundEngine } from "./audio.js";
 import { InputController } from "./input.js";
 import { ArenaRenderer } from "./renderer.js";
+import { buildRoastShareText, saveRoastImage } from "./share.js";
 import { getCharacterName, isSpecialCharacter, sprites } from "./sprites.js";
 
 const $ = (id) => document.getElementById(id);
@@ -205,7 +206,9 @@ function handleServerMessage(msg) {
     const url = new URL(location.href);
     url.searchParams.set("room", msg.code);
     history.replaceState(null, "", url.toString());
-    const label = msg.quickCreated
+    const label = msg.soloDemo
+      ? "🤖 AI 봇 7명과 혼자 체험 경기를 바로 시작합니다! (3라운드)"
+      : msg.quickCreated
       ? `공개방 ${msg.code}을(를) 새로 열었습니다! 봇을 추가하거나 유저를 기다려보세요.`
       : `${msg.isPublic === false ? "비공개방" : "공개방"} ${msg.code}에 입장했습니다!`;
     showToast(label, "success");
@@ -280,6 +283,12 @@ async function fetchServerInfo() {
     const onlinePill = $("online-status-pill");
     if (onlinePill) {
       onlinePill.textContent = `🟢 접속 중 ${info.onlineCount || 0}명 · 공개방 ${info.publicRoomCount || 0}개`;
+    }
+    const statsPill = $("play-stats-pill");
+    if (statsPill && info.stats) {
+      const tp = Number(info.stats.todayPlays || 0).toLocaleString("ko-KR");
+      const total = Number(info.stats.totalPlays || 0).toLocaleString("ko-KR");
+      statsPill.textContent = `🎮 오늘 ${tp}판 · 누적 ${total}판`;
     }
 
     const lanEl = $("home-lan-url");
@@ -410,6 +419,19 @@ function createRoom(isPublic = true) {
       type: "create_room",
       name,
       isPublic,
+      colorIdx: state.profile.colorIdx,
+      avatarIdx: state.profile.avatarIdx,
+    });
+  });
+}
+
+function startSoloDemo() {
+  const name = saveNickname();
+  sound.uiClick();
+  ensureWs(() => {
+    sendWs({
+      type: "solo_demo",
+      name,
       colorIdx: state.profile.colorIdx,
       avatarIdx: state.profile.avatarIdx,
     });
@@ -1151,6 +1173,7 @@ function stopConfetti() {
 function wireEvents() {
   $("input-nickname").value = state.profile.name;
 
+  $("btn-solo-demo").onclick = startSoloDemo;
   $("btn-quick-join").onclick = quickJoinPublic;
   $("btn-create-public").onclick = () => createRoom(true);
   $("btn-create-private").onclick = () => createRoom(false);
@@ -1178,6 +1201,35 @@ function wireEvents() {
       sendWs({ type: "return_lobby" });
     });
   };
+
+  const saveRoastBtn = $("btn-save-roast-img");
+  if (saveRoastBtn) {
+    saveRoastBtn.onclick = async () => {
+      sound.uiClick();
+      saveRoastBtn.disabled = true;
+      try {
+        const res = await saveRoastImage(state.room);
+        if (res.ok && res.mode === "download") {
+          showToast("📸 꼴찌 인증샷 PNG가 저장되었습니다! 단톡방에 공유해보세요!", "success");
+        } else if (res.ok && res.mode === "share") {
+          showToast("📸 꼴찌 인증샷 공유 완료!", "success");
+        } else if (res.mode !== "cancelled") {
+          showToast("이미지 저장에 실패했습니다. 다시 시도해주세요.", "error");
+        }
+      } finally {
+        saveRoastBtn.disabled = false;
+      }
+    };
+  }
+
+  const shareRoastTextBtn = $("btn-share-roast-text");
+  if (shareRoastTextBtn) {
+    shareRoastTextBtn.onclick = () => {
+      sound.uiClick();
+      const text = buildRoastShareText(state.room);
+      copyText(text, "💬 꼴찌 결과가 복사되었습니다! 카톡·단톡방에 붙여넣기하세요!");
+    };
+  }
 
   document.querySelectorAll("#mode-selector .seg-btn").forEach((btn) => {
     btn.onclick = () => {
