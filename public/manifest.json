@@ -1,0 +1,26 @@
+{
+  "name": "서바이벌 8인의 전장 (8inparty)",
+  "short_name": "8인의 전장",
+  "description": "설치·로그인 없이 링크 하나로 최대 8명 실시간 커피내기·서바이벌 파티 웹게임",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#140f24",
+  "theme_color": "#140f24",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

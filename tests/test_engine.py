@@ -366,6 +366,16 @@ def test_adsense_head_injection_and_ads_txt(monkeypatch):
             og_bytes = await og_resp.read()
             assert og_bytes[:8] == b"\x89PNG\r\n\x1a\n"
 
+            manifest_resp = await client.get("/manifest.json")
+            assert manifest_resp.status == 200
+            manifest = await manifest_resp.json()
+            assert manifest["display"] == "fullscreen"
+            assert manifest["orientation"] == "landscape"
+            for icon_path in ("/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"):
+                ir = await client.get(icon_path)
+                assert ir.status == 200
+                assert (await ir.read())[:8] == b"\x89PNG\r\n\x1a\n"
+
             ads_txt = await (await client.get("/ads.txt")).text()
             assert "google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0" in ads_txt
 

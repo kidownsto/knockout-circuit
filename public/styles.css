@@ -1289,6 +1289,8 @@ kbd {
 
 .canvas-stage {
   position: relative;
+  min-width: 0;
+  min-height: 0;
   background: #0d0917;
   border: 4px solid var(--border-dark);
   box-shadow: inset 0 0 0 3px var(--border-mid), 0 6px 0 var(--border-dark);
@@ -2095,22 +2097,86 @@ body.touch-mode #view-game {
   .card {
     padding: 12px;
   }
-  .game-shell {
-    height: 100dvh;
-    max-width: 100%;
-    padding: 4px 8px;
-    gap: 4px;
+  /* Lock in-game viewport to exact visualViewport height (--app-h) so browser tab bars never clip the arena! */
+  #view-game.active {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: var(--app-h, 100dvh);
+    min-height: 0;
+    overflow: hidden;
   }
+  .game-shell {
+    position: relative;
+    height: 100%;
+    max-width: 100%;
+    padding: 0;
+    gap: 0;
+  }
+  /* Float compact translucent HUD inside .game-shell so it always stays inside exact visualViewport! */
   .game-hud-top {
-    padding: 4px 10px;
-    gap: 8px;
+    position: absolute;
+    top: max(4px, env(safe-area-inset-top));
+    left: max(6px, env(safe-area-inset-left));
+    right: max(6px, env(safe-area-inset-right));
+    z-index: 36;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    align-items: start;
+    gap: 3px 8px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    pointer-events: none;
+  }
+  .hud-left {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    gap: 5px;
+    padding: 2px 7px;
+    background: rgba(14, 9, 26, 0.78);
+    border: 2px solid var(--border-dark);
+  }
+  .hud-center {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    gap: 5px;
+    flex-wrap: wrap;
+    max-width: 210px;
+  }
+  .hud-right {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    gap: 4px;
+    pointer-events: auto;
+  }
+  .hud-right .btn-sm {
+    padding: 4px 7px;
+    font-size: 12px;
+    background: rgba(20, 15, 36, 0.84);
+  }
+  .round-pill {
+    font-size: 11px;
+    padding: 2px 6px;
   }
   .hud-game-title {
-    font-size: 14px;
+    font-size: 12px;
   }
   .hud-timer {
-    font-size: 20px;
-    min-width: 54px;
+    font-size: 18px;
+    min-width: 48px;
+    padding: 2px 7px;
+    background: rgba(14, 9, 26, 0.78);
+    border: 2px solid var(--border-dark);
+  }
+  .special-pill {
+    padding: 2px 7px;
+    font-size: 11px;
   }
   .dash-meter-wrap,
   .mode-pill {
@@ -2118,12 +2184,23 @@ body.touch-mode #view-game {
   }
   .game-main-row {
     grid-template-columns: 1fr;
+    height: 100%;
+    gap: 0;
+  }
+  .canvas-stage {
+    border: none;
+    box-shadow: none;
+    width: 100%;
+    height: 100%;
   }
   .live-sidebar {
     display: none;
   }
   #game-canvas {
-    width: min(100%, calc((100dvh - 54px) * 1.6));
+    width: min(100%, calc(var(--app-h, 100dvh) * 1.6));
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
   }
   .game-feed {
     left: 148px;
@@ -2139,31 +2216,32 @@ body.touch-mode #view-game {
     padding: 2px 6px;
   }
   .intro-card {
-    padding: 14px 18px;
+    padding: 12px 16px;
   }
   .intro-icon {
-    font-size: 32px;
-    margin: 4px 0 2px;
+    font-size: 28px;
+    margin: 2px 0;
   }
   .intro-title {
-    font-size: 21px;
-    margin-bottom: 6px;
+    font-size: 19px;
+    margin-bottom: 4px;
   }
   .intro-summary {
-    font-size: 13px;
+    font-size: 12.5px;
   }
   .intro-tip {
-    margin-top: 6px;
-    padding: 6px 10px;
-    font-size: 11.5px;
+    margin-top: 5px;
+    padding: 5px 8px;
+    font-size: 11px;
   }
   .intro-countdown {
-    margin-top: 6px;
-    font-size: 36px;
+    margin-top: 4px;
+    font-size: 32px;
   }
-  /* Symmetric 100x100 controls shifted slightly back toward corners while staying clear of OS swipes */
+  /* Symmetric 100x100 controls pinned inside .game-shell (exact visualViewport height) */
   .touch-controls {
-    bottom: max(52px, calc(env(safe-area-inset-bottom) + 34px));
+    position: absolute;
+    bottom: max(46px, calc(env(safe-area-inset-bottom) + 30px));
     padding: 0 max(32px, calc(env(safe-area-inset-right) + 20px)) 0 max(32px, calc(env(safe-area-inset-left) + 20px));
   }
   .joy-base {
@@ -2203,5 +2281,48 @@ body.touch-mode #view-game {
   .taunt-bubble.big {
     font-size: 16px;
     padding: 7px 12px;
+  }
+}
+
+/* Extra-short landscape viewport when thick browser top tab/address bar is visible (<= 360px height) */
+@media (max-height: 360px) and (orientation: landscape) {
+  .touch-controls {
+    bottom: max(24px, calc(env(safe-area-inset-bottom) + 16px));
+    padding: 0 max(26px, calc(env(safe-area-inset-right) + 16px)) 0 max(26px, calc(env(safe-area-inset-left) + 16px));
+  }
+  .joy-base,
+  .touch-dash-btn {
+    width: 88px;
+    height: 88px;
+  }
+  .joy-ring-inner {
+    width: 44px;
+    height: 44px;
+  }
+  .joy-knob {
+    width: 36px;
+    height: 36px;
+  }
+  .touch-dash-btn .dash-bolt {
+    font-size: 19px;
+  }
+  .touch-dash-btn .dash-word {
+    font-size: 14px;
+  }
+  .touch-action-zone {
+    gap: 5px;
+  }
+  .touch-mini-emotes {
+    grid-template-columns: repeat(4, 26px);
+    gap: 4px;
+  }
+  .touch-emote-btn {
+    width: 26px;
+    height: 26px;
+    font-size: 12px;
+  }
+  .joy-caption {
+    font-size: 9.5px;
+    top: calc(100% + 3px);
   }
 }

@@ -65,6 +65,8 @@ function setView(viewName) {
 
   if (viewName === "game") {
     renderer.start();
+    fitGameViewport();
+    requestAnimationFrame(fitGameViewport);
   } else {
     renderer.stop();
     input.setEnabled(false);
@@ -75,6 +77,71 @@ function setView(viewName) {
   } else {
     stopConfetti();
   }
+}
+
+function isFullscreenActive() {
+  return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function syncFullscreenButtons() {
+  const on = isFullscreenActive();
+  document.querySelectorAll(".btn-fullscreen-toggle").forEach((btn) => {
+    const compact = btn.closest(".game-hud-top") !== null;
+    btn.classList.toggle("btn-accent", on);
+    if (compact) {
+      btn.textContent = on ? "🗗" : "⛶";
+      btn.title = on ? "전체화면 종료" : "전체화면 전환 (탭바 숨김)";
+    } else {
+      btn.textContent = on ? "🗗 전체화면 종료" : "⛶ 전체화면";
+    }
+  });
+}
+
+async function toggleFullscreen() {
+  const docEl = document.documentElement;
+  try {
+    if (isFullscreenActive()) {
+      const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exitFn) await exitFn.call(document);
+    } else {
+      const reqFn = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+      if (!reqFn) {
+        showToast("📱 아이폰 Safari는 하단 공유(□↑) → '홈 화면에 추가' 후 실행하면 전체화면으로 즐길 수 있어요!", "info");
+        return;
+      }
+      await reqFn.call(docEl);
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock("landscape").catch(() => {});
+      }
+    }
+  } catch {
+    showToast("📱 이 브라우저는 전체화면 전환이 제한되어 있습니다. '홈 화면에 추가'를 사용해 보세요!", "info");
+  }
+  syncFullscreenButtons();
+  setTimeout(fitGameViewport, 120);
+}
+
+function fitGameViewport() {
+  const vv = window.visualViewport;
+  const vh = Math.round(vv ? vv.height : window.innerHeight);
+  if (vh > 0) {
+    document.documentElement.style.setProperty("--app-h", `${vh}px`);
+  }
+  const stage = document.querySelector(".canvas-stage");
+  if (!stage || !canvas) return;
+  const sw = stage.clientWidth;
+  const sh = stage.clientHeight;
+  if (sw <= 0 || sh <= 0) return;
+
+  // Compute exact maximum 16:10 fit inside available stage so browser tab bars NEVER clip the arena!
+  let cw = sw;
+  let ch = cw / 1.6;
+  if (ch > sh) {
+    ch = sh;
+    cw = ch * 1.6;
+  }
+  canvas.style.width = `${Math.floor(cw)}px`;
+  canvas.style.height = `${Math.floor(ch)}px`;
 }
 
 function syncMuteButtons() {
@@ -1279,6 +1346,33 @@ function wireEvents() {
     };
   });
 
+  document.querySelectorAll(".btn-fullscreen-toggle").forEach((btn) => {
+    btn.onclick = () => {
+      sound.uiClick();
+      toggleFullscreen();
+    };
+  });
+
+  document.addEventListener("fullscreenchange", () => {
+    syncFullscreenButtons();
+    fitGameViewport();
+  });
+  document.addEventListener("webkitfullscreenchange", () => {
+    syncFullscreenButtons();
+    fitGameViewport();
+  });
+
+  window.addEventListener("resize", fitGameViewport);
+  window.addEventListener("orientationchange", () => setTimeout(fitGameViewport, 150));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", fitGameViewport);
+    window.visualViewport.addEventListener("scroll", fitGameViewport);
+  }
+  const stage = document.querySelector(".canvas-stage");
+  if (stage && typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(fitGameViewport).observe(stage);
+  }
+
   document.querySelectorAll(".emote-btn").forEach((btn) => {
     btn.onclick = () => {
       input.sendEmote(btn.dataset.emote);
@@ -1322,6 +1416,8 @@ function wireEvents() {
 
 wireEvents();
 syncMuteButtons();
+syncFullscreenButtons();
+fitGameViewport();
 fetchServerInfo();
 sound.setBgm("lobby");
 
