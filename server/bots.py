@@ -370,41 +370,50 @@ def _bot_safe_zone(bot: Player, game: SafeZoneGame, players: list[Player], mode:
 
 
 def _bot_monster_chase(bot: Player, game: MonsterChaseGame) -> None:
-    m = game.monster
-    dx = bot.x - m["x"]
-    dy = bot.y - m["y"]
-    dist = max(1.0, math.hypot(dx, dy))
+    monsters = game.monsters
+    if not monsters:
+        _set_dir(bot, 0.0, 0.0)
+        return
 
-    # 1. If monster is telegraphing or charging along our line, sidestep perpendicularly!
-    if m["state"] in ("TELEGRAPH", "CHARGE"):
-        cdx, cdy = m["chargeDx"], m["chargeDy"]
-        # Projection along charge ray
-        along = (bot.x - m["x"]) * cdx + (bot.y - m["y"]) * cdy
-        if -20.0 < along < 420.0:
-            perp_x, perp_y = -cdy, cdx
-            side = (bot.x - m["x"]) * perp_x + (bot.y - m["y"]) * perp_y
-            if side < 0:
-                perp_x, perp_y = -perp_x, -perp_y
-            perp_dist = abs(side)
-            if perp_dist < 75.0:
-                _set_dir(bot, perp_x, perp_y)
-                if perp_dist < 48.0 and bot.dash_cd <= 0.0:
-                    _want_dash(bot, perp_x, perp_y)
-                return
+    # 1. If ANY monster is telegraphing or charging along our line, sidestep perpendicularly!
+    for m in monsters:
+        if m["state"] in ("TELEGRAPH", "CHARGE"):
+            cdx, cdy = m["chargeDx"], m["chargeDy"]
+            along = (bot.x - m["x"]) * cdx + (bot.y - m["y"]) * cdy
+            if -20.0 < along < 420.0:
+                perp_x, perp_y = -cdy, cdx
+                side = (bot.x - m["x"]) * perp_x + (bot.y - m["y"]) * perp_y
+                if side < 0:
+                    perp_x, perp_y = -perp_x, -perp_y
+                perp_dist = abs(side)
+                if perp_dist < 78.0:
+                    _set_dir(bot, perp_x, perp_y)
+                    if perp_dist < 50.0 and bot.dash_cd <= 0.0:
+                        _want_dash(bot, perp_x, perp_y)
+                    return
 
-    # 2. Flee vector away from monster + keep out of walls & corners
+    # 2. Combined flee vector away from ALL active monsters (closest weighs most!)
     cx = (game.left + game.right) * 0.5
     cy = (game.top + game.bottom) * 0.5
-    fx = (dx / dist) * 2.6 + (cx - bot.x) * 0.0028
-    fy = (dy / dist) * 2.6 + (cy - bot.y) * 0.0028
+    fx = (cx - bot.x) * 0.0028
+    fy = (cy - bot.y) * 0.0028
+    closest_dist = 9999.0
+    for m in monsters:
+        dx = bot.x - m["x"]
+        dy = bot.y - m["y"]
+        dist = max(1.0, math.hypot(dx, dy))
+        closest_dist = min(closest_dist, dist)
+        weight = 3.2 if dist < 200.0 else (260.0 / dist) * 1.4
+        fx += (dx / dist) * weight
+        fy += (dy / dist) * weight
 
-    # Grab nearby ready boost pad if it does not run straight into the monster
+    # Grab nearby ready boost pad if it does not run straight into any monster
     for pad in game.pads:
         if game.elapsed < pad["readyAt"]:
             continue
         pd = math.hypot(pad["x"] - bot.x, pad["y"] - bot.y)
-        md = math.hypot(pad["x"] - m["x"], pad["y"] - m["y"])
-        if pd < 135.0 and md > 120.0:
+        md = min(math.hypot(pad["x"] - m["x"], pad["y"] - m["y"]) for m in monsters)
+        if pd < 135.0 and md > 125.0:
             fx += (pad["x"] - bot.x) / max(1.0, pd) * 1.3
             fy += (pad["y"] - bot.y) / max(1.0, pd) * 1.3
             break
@@ -431,5 +440,5 @@ def _bot_monster_chase(bot: Player, game: MonsterChaseGame) -> None:
         fy -= 2.4
 
     _set_dir(bot, fx, fy)
-    if dist < 118.0 and bot.dash_cd <= 0.0:
+    if closest_dist < 118.0 and bot.dash_cd <= 0.0:
         _want_dash(bot, fx, fy)

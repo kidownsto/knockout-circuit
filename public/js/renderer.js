@@ -30,8 +30,8 @@ export class ArenaRenderer {
     this.tick = null;
     this.prevPlayers = new Map();
     this.currPlayers = new Map();
-    this.prevMonster = null;
-    this.currMonster = null;
+    this.prevMonsters = new Map();
+    this.currMonsters = new Map();
     this.animState = new Map(); // pid -> { phase, facingLeft, dustCd }
     this.lastTickAt = performance.now();
 
@@ -64,8 +64,8 @@ export class ArenaRenderer {
     this.rings = [];
     this.prevPlayers.clear();
     this.currPlayers.clear();
-    this.prevMonster = null;
-    this.currMonster = null;
+    this.prevMonsters.clear();
+    this.currMonsters.clear();
     this.animState.clear();
     this.shake = 0;
   }
@@ -86,18 +86,28 @@ export class ArenaRenderer {
     if (this.tick && this.tick.gameId !== tick.gameId) {
       this.particles = [];
       this.rings = [];
-      this.prevMonster = null;
-      this.currMonster = null;
+      this.prevMonsters.clear();
+      this.currMonsters.clear();
     }
 
-    if (tick.map && tick.map.monster) {
-      this.prevMonster = this.currMonster
-        ? { x: this.currMonster.x, y: this.currMonster.y }
-        : { x: tick.map.monster.x, y: tick.map.monster.y };
-      this.currMonster = tick.map.monster;
-    } else {
-      this.prevMonster = null;
-      this.currMonster = null;
+    this.prevMonsters.clear();
+    for (const [mid, m] of this.currMonsters.entries()) {
+      this.prevMonsters.set(mid, { x: m.x, y: m.y });
+    }
+    this.currMonsters.clear();
+    const incomingMonsters =
+      tick.map && Array.isArray(tick.map.monsters)
+        ? tick.map.monsters
+        : tick.map && tick.map.monster
+        ? [tick.map.monster]
+        : [];
+    for (let i = 0; i < incomingMonsters.length; i++) {
+      const m = incomingMonsters[i];
+      const mid = m.id ?? i + 1;
+      if (!this.prevMonsters.has(mid)) {
+        this.prevMonsters.set(mid, { x: m.x, y: m.y });
+      }
+      this.currMonsters.set(mid, m);
     }
 
     this.tick = tick;
@@ -1112,7 +1122,6 @@ export class ArenaRenderer {
   _drawMonsterChaseMap(ctx, map, now) {
     const [l, t, r, b] = map.bounds || [36, 58, 924, 564];
     const rage = map.rage || 1;
-    const m = map.monster;
 
     ctx.fillStyle = rage >= 4 ? "#1f0912" : "#110c1a";
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
@@ -1160,25 +1169,36 @@ export class ArenaRenderer {
     ctx.strokeRect(l, t, r - l, b - t);
 
     // Top Retro Arcade Status Banner
-    let bannerText = `👾 RAGE Lv.${rage} — 괴물을 피해 끝까지 도망치세요!`;
-    let bannerCol = "#d0bfff";
-    if (m) {
-      if (m.state === "SLEEP") {
-        bannerText = "👾 괴물이 곧 깨어납니다! 거리를 벌리세요!";
-        bannerCol = "#ffcc00";
-      } else if (m.state === "TELEGRAPH") {
-        bannerText = "⚠️ 괴물 돌진 예고! 옆이나 기둥 뒤로 피하세요! ⚠️";
-        bannerCol = "#ff3b5c";
-      } else if (m.state === "CHARGE") {
-        bannerText = "💥 괴물 맹돌진!! 💥";
-        bannerCol = "#ff3b5c";
-      } else if (m.stunned) {
-        bannerText = "💫 괴물 박치기 기절! 지금 도망치세요! 💫";
-        bannerCol = "#38d9a9";
-      } else if (rage >= 4) {
-        bannerText = "🔥 괴물 광폭화 (BERSERK)! 부스트 패드를 활용하세요! 🔥";
-        bannerCol = "#ff6b6b";
-      }
+    const monsters = Array.isArray(map.monsters)
+      ? map.monsters
+      : map.monster
+      ? [map.monster]
+      : [];
+    const mCount = monsters.length;
+    const anyCharging = monsters.some((m) => m.state === "CHARGE");
+    const anyTelegraph = monsters.some((m) => m.state === "TELEGRAPH");
+    const allSleeping = mCount > 0 && monsters.every((m) => m.state === "SLEEP");
+
+    let bannerText =
+      mCount >= 2
+        ? `🚨 괴물 ${mCount}마리 추격 중! (RAGE Lv.${rage}) 🚨`
+        : `👾 RAGE Lv.${rage} — 괴물을 피해 끝까지 도망치세요!`;
+    let bannerCol = mCount >= 2 ? "#ff6b6b" : "#d0bfff";
+    if (allSleeping) {
+      bannerText = "👾 괴물이 곧 깨어납니다! 거리를 벌리세요!";
+      bannerCol = "#ffcc00";
+    } else if (anyTelegraph) {
+      bannerText =
+        mCount >= 2
+          ? `⚠️ 괴물 ${mCount}마리 · 돌진 예고! 옆으로 피하세요! ⚠️`
+          : "⚠️ 괴물 돌진 예고! 옆으로 피하세요! ⚠️";
+      bannerCol = "#ff3b5c";
+    } else if (anyCharging) {
+      bannerText = mCount >= 2 ? `💥 괴물 ${mCount}마리 맹돌진!! 💥` : "💥 괴물 맹돌진!! 💥";
+      bannerCol = "#ff3b5c";
+    } else if (rage >= 4) {
+      bannerText = `🔥 괴물 ${mCount}마리 광폭화 (BERSERK)! 끝까지 버티세요! 🔥`;
+      bannerCol = "#ff6b6b";
     }
     ctx.fillStyle = "#141020";
     ctx.fillRect(WORLD_W / 2 - 245, 10, 490, 38);
@@ -1215,19 +1235,20 @@ export class ArenaRenderer {
       ctx.restore();
     }
 
-    // Telegraphed red charge lane underneath players & monster!
-    if (m && (m.state === "TELEGRAPH" || m.state === "CHARGE")) {
+    // Telegraphed red charge lanes for ALL active monsters!
+    for (const mon of monsters) {
+      if (mon.state !== "TELEGRAPH" && mon.state !== "CHARGE") continue;
       ctx.save();
       ctx.beginPath();
       ctx.rect(l, t, r - l, b - t);
       ctx.clip();
-      const ex = m.x + m.chargeDx * 430;
-      const ey = m.y + m.chargeDy * 430;
-      ctx.strokeStyle = m.state === "CHARGE" ? "rgba(255, 59, 92, 0.55)" : "rgba(255, 59, 92, 0.78)";
-      ctx.lineWidth = m.r * 1.45;
+      const ex = mon.x + mon.chargeDx * 430;
+      const ey = mon.y + mon.chargeDy * 430;
+      ctx.strokeStyle = mon.state === "CHARGE" ? "rgba(255, 59, 92, 0.55)" : "rgba(255, 59, 92, 0.78)";
+      ctx.lineWidth = mon.r * 1.45;
       ctx.setLineDash([16, 10]);
       ctx.beginPath();
-      ctx.moveTo(m.x, m.y);
+      ctx.moveTo(mon.x, mon.y);
       ctx.lineTo(ex, ey);
       ctx.stroke();
 
@@ -1245,93 +1266,93 @@ export class ArenaRenderer {
   }
 
   _drawMonsterForeground(ctx, map, alpha, now) {
-    const m = map.monster;
-    if (!m) return;
-
-    // Interpolate monster position smoothly
-    let mx = m.x;
-    let my = m.y;
-    if (this.prevMonster && Math.hypot(m.x - this.prevMonster.x, m.y - this.prevMonster.y) < 120) {
-      mx = this.prevMonster.x + (m.x - this.prevMonster.x) * alpha;
-      my = this.prevMonster.y + (m.y - this.prevMonster.y) * alpha;
-    }
-
-    // Draw target lock-on indicator above the player currently chased by the monster
-    if (m.targetId && m.state !== "SLEEP" && !m.stunned) {
-      const targetP = (this.tick?.players || []).find((p) => p.id === m.targetId && p.alive);
-      if (targetP) {
-        const pos = this._interpPos(targetP, alpha);
-        const tx = Math.round(pos.x);
-        const ty = Math.round(pos.y - 44 + (Math.floor(now / 180) % 2) * 3);
-        ctx.fillStyle = "#120c1c";
-        ctx.fillRect(tx - 32, ty - 9, 64, 17);
-        ctx.strokeStyle = "#ff3b5c";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(tx - 32, ty - 9, 64, 17);
-        ctx.fillStyle = "#ff6b6b";
-        ctx.font = `bold 10.5px ${PIXEL_FONT}`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("! TARGET", tx, ty);
-      }
-    }
-
-    // Vibrate monster during TELEGRAPH charge buildup
-    if (m.state === "TELEGRAPH") {
-      mx += (Math.random() - 0.5) * 6;
-      my += (Math.random() - 0.5) * 6;
-    }
-
-    const rx = Math.round(mx);
-    const ry = Math.round(my);
-    const size = Math.round(m.r * 2.65);
-
-    ctx.save();
-    // Heavy boss shadow
-    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
-    ctx.fillRect(rx - Math.round(size * 0.4), ry + Math.round(size * 0.3), Math.round(size * 0.8), 9);
-
-    // Danger catch-radius floor frame
+    const monsters = Array.isArray(map.monsters)
+      ? [...map.monsters]
+      : map.monster
+      ? [map.monster]
+      : [];
+    if (!monsters.length) return;
+    monsters.sort((a, b) => a.y - b.y);
     const rage = map.rage || 1;
-    if (m.state !== "SLEEP" && !m.stunned) {
-      const rr = Math.round(m.r + 3);
-      ctx.strokeStyle = m.state === "CHARGE" || rage >= 4 ? "#ff3b5c" : "rgba(255, 59, 92, 0.65)";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(rx - rr, ry - rr + 4, rr * 2, rr * 2);
+
+    for (let idx = 0; idx < monsters.length; idx++) {
+      const m = monsters[idx];
+      const mid = m.id ?? idx + 1;
+
+      // Interpolate each monster smoothly by ID
+      let mx = m.x;
+      let my = m.y;
+      const prevM = this.prevMonsters.get(mid);
+      if (prevM && Math.hypot(m.x - prevM.x, m.y - prevM.y) < 120) {
+        mx = prevM.x + (m.x - prevM.x) * alpha;
+        my = prevM.y + (m.y - prevM.y) * alpha;
+      }
+
+      // Draw target lock-on indicator above the player currently chased by this monster
+      if (m.targetId && m.state !== "SLEEP") {
+        const targetP = (this.tick?.players || []).find((p) => p.id === m.targetId && p.alive);
+        if (targetP) {
+          const pos = this._interpPos(targetP, alpha);
+          const tx = Math.round(pos.x);
+          const ty = Math.round(pos.y - 44 + (Math.floor(now / 180) % 2) * 3);
+          ctx.fillStyle = "#120c1c";
+          ctx.fillRect(tx - 32, ty - 9, 64, 17);
+          ctx.strokeStyle = "#ff3b5c";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(tx - 32, ty - 9, 64, 17);
+          ctx.fillStyle = "#ff6b6b";
+          ctx.font = `bold 10.5px ${PIXEL_FONT}`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("! TARGET", tx, ty);
+        }
+      }
+
+      if (m.state === "TELEGRAPH") {
+        mx += (Math.random() - 0.5) * 6;
+        my += (Math.random() - 0.5) * 6;
+      }
+
+      const rx = Math.round(mx);
+      const ry = Math.round(my);
+      const size = Math.round(m.r * 2.65);
+
+      ctx.save();
+      // Heavy boss shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+      ctx.fillRect(rx - Math.round(size * 0.4), ry + Math.round(size * 0.3), Math.round(size * 0.8), 9);
+
+      // Danger catch-radius floor frame
+      if (m.state !== "SLEEP") {
+        const rr = Math.round(m.r + 3);
+        ctx.strokeStyle = m.state === "CHARGE" || rage >= 4 ? "#ff3b5c" : "rgba(255, 59, 92, 0.65)";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(rx - rr, ry - rr + 4, rr * 2, rr * 2);
+      }
+
+      let pose = "walk1";
+      if (m.state === "TELEGRAPH" || m.state === "CHARGE") {
+        pose = "charge";
+      } else if (Math.floor(now / 170 + idx) % 2 === 1) {
+        pose = "walk2";
+      }
+
+      const spr = sprites.monster[pose] || sprites.monster.walk1;
+      ctx.save();
+      ctx.translate(rx, ry);
+      if (m.fx < 0) ctx.scale(-1, 1);
+      ctx.drawImage(spr, -Math.round(size / 2), -Math.round(size * 0.56), size, size);
+      ctx.restore();
+
+      if (m.state === "SLEEP") {
+        ctx.fillStyle = "#ffcc00";
+        ctx.font = `bold 13px ${PIXEL_FONT}`;
+        ctx.textAlign = "center";
+        ctx.fillText("Zzz...", rx, ry - Math.round(size * 0.56));
+      }
+
+      ctx.restore();
     }
-
-    // Pick 24x24 boss sprite pose
-    let pose = "walk1";
-    if (m.stunned) {
-      pose = "stun";
-    } else if (m.state === "TELEGRAPH" || m.state === "CHARGE") {
-      pose = "charge";
-    } else if (Math.floor(now / 170) % 2 === 1) {
-      pose = "walk2";
-    }
-
-    const spr = sprites.monster[pose] || sprites.monster.walk1;
-    ctx.save();
-    ctx.translate(rx, ry);
-    if (m.fx < 0) ctx.scale(-1, 1);
-    ctx.drawImage(spr, -Math.round(size / 2), -Math.round(size * 0.56), size, size);
-    ctx.restore();
-
-    // Boss overhead badge (SLEEP / STUN / BOSS)
-    if (m.stunned) {
-      const spin = Math.floor(now / 120) % 2 === 0 ? -10 : 10;
-      ctx.fillStyle = "#ffcc00";
-      ctx.fillRect(rx + spin - 4, ry - Math.round(size * 0.56), 8, 8);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(rx - spin - 3, ry - Math.round(size * 0.60), 6, 6);
-    } else if (m.state === "SLEEP") {
-      ctx.fillStyle = "#ffcc00";
-      ctx.font = `bold 13px ${PIXEL_FONT}`;
-      ctx.textAlign = "center";
-      ctx.fillText("Zzz...", rx, ry - Math.round(size * 0.56));
-    }
-
-    ctx.restore();
   }
 
   _drawCrownForeground(ctx, map, now) {
@@ -1402,9 +1423,13 @@ export class ArenaRenderer {
     const baseSize = Math.max(42, Math.round(p.r * 2.85));
     const drawSize = Math.max(8, Math.round(baseSize * fallScale));
 
+    const isCrownGhost = gameId === "crown_keep" && p.crown && p.invuln && p.alive;
     ctx.save();
     if (!p.alive) {
       ctx.globalAlpha = Math.max(0, 1 - p.fall);
+    } else if (isCrownGhost) {
+      // Smooth translucent ghost-phase shimmer (passes right through crowds!)
+      ctx.globalAlpha = 0.46 + 0.14 * Math.sin(now * 0.022);
     } else if (p.invuln && Math.floor(now / 65) % 2 === 0) {
       ctx.globalAlpha = 0.5;
     }
@@ -1429,9 +1454,23 @@ export class ArenaRenderer {
       ctx.strokeRect(rx - ringW, ry + Math.round(drawSize * 0.24) - ringH / 2, ringW * 2, ringH);
     }
 
-    // Crown golden pixel aura
+    // Crown golden pixel aura (+ cyan phase barrier during 1.5s ghost-invuln!)
     if (p.crown && p.alive) {
       const pulse = Math.floor(now / 150) % 2 === 0 ? 4 : 0;
+      if (isCrownGhost) {
+        ctx.save();
+        ctx.strokeStyle = "#63e6be";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(
+          rx - Math.round(drawSize * 0.68) - pulse,
+          ry - Math.round(drawSize * 0.72) - jumpLift - pulse,
+          Math.round(drawSize * 1.36) + pulse * 2,
+          Math.round(drawSize * 1.36) + pulse * 2
+        );
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
       ctx.strokeStyle = "#ffcc00";
       ctx.lineWidth = 3;
       ctx.strokeRect(
@@ -1492,7 +1531,7 @@ export class ArenaRenderer {
       ctx.fillRect(s2x - 2, s2y - 2, 4, 4);
     }
 
-    // Pixel Crown hovering above head
+    // Pixel Crown hovering above head (+ crisp "무적 통과" badge while phasing!)
     if (p.crown && p.alive) {
       const bob = Math.round(Math.sin(now * 0.01) * 3);
       ctx.drawImage(
@@ -1502,6 +1541,22 @@ export class ArenaRenderer {
         28,
         21
       );
+      if (isCrownGhost) {
+        ctx.save();
+        ctx.globalAlpha = 0.95;
+        const gy = ry - Math.round(drawSize * 0.92) - jumpLift + bob - 13;
+        ctx.fillStyle = "#0b1e24";
+        ctx.fillRect(rx - 30, gy - 8, 60, 15);
+        ctx.strokeStyle = "#63e6be";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(rx - 30, gy - 8, 60, 15);
+        ctx.fillStyle = "#c3fae8";
+        ctx.font = `bold 10px ${PIXEL_FONT}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("무적 통과", rx, gy);
+        ctx.restore();
+      }
     }
 
     // Stun indicator

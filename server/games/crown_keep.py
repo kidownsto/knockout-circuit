@@ -129,7 +129,18 @@ class CrownKeepGame(BaseMiniGame):
                             self.add_feed(f"🌀 {p.name} 왕관을 들고 포탈로 탈출!", "buff")
                         break
 
-        contacts = self.resolve_player_collisions(players, base_bump=155.0, dash_knockback=340.0)
+        # During the 1.5s post-steal phase, crown holder phases cleanly through all players!
+        ghost_ids = (
+            {self.crown_holder_id}
+            if (self.crown_holder_id and self.elapsed < self.steal_lock_until)
+            else None
+        )
+        contacts = self.resolve_player_collisions(
+            players,
+            base_bump=155.0,
+            dash_knockback=340.0,
+            ghost_player_ids=ghost_ids,
+        )
 
         # Crown pickup if dropped
         if self.crown_holder_id is None or self.crown_holder_id not in player_map:
@@ -170,7 +181,8 @@ class CrownKeepGame(BaseMiniGame):
             prev_holder.has_crown = False
         self.crown_holder_id = new_holder.id
         new_holder.has_crown = True
-        self.steal_lock_until = self.elapsed + 1.55
+        self.steal_lock_until = self.elapsed + 1.5
+        new_holder.invuln_until = self.elapsed + 1.5
         self.crown_x = new_holder.x
         self.crown_y = new_holder.y
 

@@ -135,31 +135,92 @@ def test_safe_zone_single_seat_and_elimination():
     assert p3.alive is False
 
 
-def test_monster_chase_catch_and_pillar_crash_stun():
+def test_monster_chase_catch_no_pillar_stun_and_extra_spawns():
     p1 = Player(id="a", name="A")
     p2 = Player(id="b", name="B")
-    game = create_game("monster_chase", [p1, p2], "ffa")
+    p3 = Player(id="c", name="C")
+    game = create_game("monster_chase", [p1, p2, p3], "ffa")
 
     # Wake monster up directly and verify touching monster causes instant KO
     game.monster["state"] = "CHASE"
     game.monster["x"], game.monster["y"] = 480.0, 310.0
     p1.x, p1.y = 485.0, 310.0
     p2.x, p2.y = 120.0, 120.0
-    game.step(TICK_DT, [p1, p2])
+    p3.x, p3.y = 820.0, 480.0
+    game.step(TICK_DT, [p1, p2, p3])
     assert p1.alive is False
     assert p2.alive is True
 
-    # Verify charging directly into a pillar stuns the monster
+    # Verify charging directly into a pillar does NOT stun the monster (brief bounce recovery only)
     pil = game.pillars[0]
     game.monster["state"] = "CHARGE"
     game.monster["timer"] = 0.5
     game.monster["x"] = pil["x"] - (game.monster["r"] + pil["r"] + 3.0)
     game.monster["y"] = pil["y"]
-    game.monster["vx"] = 500.0
+    game.monster["vx"] = 560.0
     game.monster["vy"] = 0.0
-    game.step(TICK_DT, [p1, p2])
+    game.step(TICK_DT, [p1, p2, p3])
     assert game.monster["state"] == "RECOVER"
-    assert game.monster["stunned"] is True
+    assert game.monster["stunned"] is False
+    assert game.monster["timer"] <= 0.25
+
+    # Verify extra monsters spawn over time at 18s and 36s while >=2 players survive
+    assert len(game.monsters) == 1
+    game.elapsed = 18.1
+    game.step(TICK_DT, [p1, p2, p3])
+    assert len(game.monsters) == 2
+    game.elapsed = 36.1
+    game.step(TICK_DT, [p1, p2, p3])
+    assert len(game.monsters) == 3
+    mdata = game.serialize_map([p1, p2, p3])
+    assert len(mdata["monsters"]) == 3
+
+
+def test_red_light_irregular_signal_variance():
+    random.seed(123)
+    players = _make_bots(4, 0)
+    game = create_game("red_light", players, "ffa")
+    greens = [game._next_green_duration() for _ in range(120)]
+    yellows = [game._next_yellow_duration() for _ in range(120)]
+    reds = [game._next_red_duration() for _ in range(120)]
+    # Wide unpredictable span across short fake-outs and long holds
+    assert min(greens) < 0.75 and max(greens) > 2.3
+    assert min(yellows) < 0.36 and max(yellows) > 0.78
+    assert min(reds) < 0.95 and max(reds) > 2.5
+
+
+def test_crown_keep_ghost_phase_and_speed_boost():
+    p1 = Player(id="a", name="A")
+    p2 = Player(id="b", name="B")
+    game = create_game("crown_keep", [p1, p2], "ffa")
+
+    # Claim crown -> p1 gets 1.5s ghost-invulnerability (cannot be stolen or physically body-blocked!)
+    p1.x, p1.y = game.crown_x, game.crown_y
+    p2.x, p2.y = 120.0, 120.0
+    game.step(TICK_DT, [p1, p2])
+    assert p1.has_crown
+    assert p1.invuln_until >= game.elapsed + 1.4
+    assert p1.to_game_dict(game.elapsed, "ffa")["invuln"] is True
+
+    # Place p2 directly overlapping p1 during ghost window -> p1 keeps crown AND passes through unblocked!
+    p1.x, p1.y = 400.0, 300.0
+    p2.x, p2.y = 404.0, 300.0
+    p1.vx, p1.vy = 180.0, 0.0
+    p2.vx, p2.vy = 0.0, 0.0
+    p1.input_dx, p1.input_dy = 1.0, 0.0
+    game.step(TICK_DT, [p1, p2])
+    assert p1.has_crown and not p2.has_crown
+    assert p2.vx == 0.0 and p2.vy == 0.0  # No physical collision impulse transmitted!
+
+    # Verify crown holder moves faster than non-holder when holding right
+    p1.x, p1.y = 200.0, 200.0
+    p2.x, p2.y = 200.0, 420.0
+    p1.vx = p1.vy = p2.vx = p2.vy = 0.0
+    p1.input_dx = p2.input_dx = 1.0
+    p1.input_dy = p2.input_dy = 0.0
+    for _ in range(30):
+        game.step(TICK_DT, [p1, p2])
+    assert p1.vx > p2.vx * 1.08
 
 
 def test_room_team_scoring_fairness_and_bot_capacity():

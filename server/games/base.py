@@ -97,7 +97,7 @@ class BaseMiniGame:
         boosted = now < p.boost_until
         speed_mult = 1.15 if boosted else 1.0
         if p.has_crown:
-            speed_mult *= 1.08
+            speed_mult *= 1.14
 
         dx = 0.0 if stunned else p.input_dx
         dy = 0.0 if stunned else p.input_dy
@@ -174,6 +174,7 @@ class BaseMiniGame:
         base_bump: float = 210.0,
         dash_knockback: float = 470.0,
         friendly_fire: bool = False,
+        ghost_player_ids: set[str] | None = None,
     ) -> list[tuple[Player, Player, bool]]:
         """Resolve circle collisions & knockback. Returns list of (a, b, heavy_hit)."""
         now = self.elapsed
@@ -185,6 +186,8 @@ class BaseMiniGame:
             a = alive[i]
             for j in range(i + 1, n):
                 b = alive[j]
+                if ghost_player_ids and (a.id in ghost_player_ids or b.id in ghost_player_ids):
+                    continue
                 dx = b.x - a.x
                 dy = b.y - a.y
                 dist = math.hypot(dx, dy)
