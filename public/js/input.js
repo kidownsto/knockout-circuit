@@ -17,11 +17,12 @@ export class InputController {
 
     // Multitouch joystick tracking (independent pointer/touch id so DASH works simultaneously)
     this.joyZone = document.getElementById("touch-joy-zone");
+    this.joyBase = this.joyZone ? this.joyZone.querySelector(".joy-base") : null;
     this.joyKnob = document.getElementById("touch-joy-knob");
     this.touchDashBtn = document.getElementById("btn-touch-dash");
     this._joyPointerId = null;
     this._joyOrigin = { x: 0, y: 0 };
-    this._joyMaxR = 46;
+    this._joyMaxR = 40;
 
     this._onKeyDown = this._onKeyDown.bind(this);
     this._onKeyUp = this._onKeyUp.bind(this);
@@ -45,7 +46,8 @@ export class InputController {
         try {
           this.joyZone.setPointerCapture(e.pointerId);
         } catch {}
-        const rect = this.joyZone.getBoundingClientRect();
+        const refEl = this.joyBase || this.joyZone;
+        const rect = refEl.getBoundingClientRect();
         this._joyOrigin = {
           x: rect.left + rect.width / 2,
           y: rect.top + rect.height / 2,

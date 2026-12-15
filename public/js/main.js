@@ -27,7 +27,10 @@ const sound = new SoundEngine();
 const ads = new AdManager();
 const canvas = $("game-canvas");
 const renderer = new ArenaRenderer(canvas, sound);
-const input = new InputController(canvas, (payload) => sendWs(payload));
+const input = new InputController(canvas, (payload) => {
+  if (payload.emote) sound.emotePop();
+  sendWs(payload);
+});
 
 // Confetti animation state for Podium
 let confettiRaf = null;
@@ -79,7 +82,16 @@ function syncMuteButtons() {
     if (compact) {
       btn.textContent = sound.muted ? "🔇" : "🔊";
     } else {
-      btn.textContent = sound.muted ? "🔇 효과음 OFF" : "🔊 효과음 ON";
+      btn.textContent = sound.muted ? "🔇 소리 OFF" : "🔊 소리 ON";
+    }
+  });
+  document.querySelectorAll(".btn-bgm-toggle").forEach((btn) => {
+    const compact = btn.closest(".game-hud-top") !== null;
+    if (compact) {
+      btn.textContent = sound.bgmMuted || sound.muted ? "🔇" : "🎵";
+      btn.style.opacity = sound.bgmMuted || sound.muted ? "0.5" : "1";
+    } else {
+      btn.textContent = sound.bgmMuted || sound.muted ? "🎵 BGM OFF" : "🎵 BGM ON";
     }
   });
 }
@@ -222,18 +234,24 @@ function handleServerMessage(msg) {
     if (msg.phase === "LOBBY") {
       setView("lobby");
       renderLobby(msg);
+      sound.setBgm("lobby");
     } else if (msg.phase === "INTRO" || msg.phase === "PLAYING") {
       setView("game");
       if (prevPhase !== "INTRO" && prevPhase !== "PLAYING") {
         renderer.resetVisuals();
       }
+      if (msg.phase === "INTRO") {
+        sound.stopBgm();
+      }
       renderGameChromeFromRoom(msg);
     } else if (msg.phase === "ROUND_RESULT") {
       setView("result");
       renderRoundResult(msg);
+      sound.setBgm("lobby");
     } else if (msg.phase === "PODIUM") {
       setView("podium");
       renderPodium(msg);
+      sound.stopBgm();
       if (prevPhase !== "PODIUM") {
         sound.shameFanfare();
       }
@@ -647,6 +665,19 @@ function renderGameHudTick(tick) {
     }
   } else {
     state.lastCountdownInt = null;
+    // Dynamic 16-bit BGM matched to each minigame & tension state!
+    const m = tick.map || {};
+    if (tick.gameId === "red_light") {
+      sound.setBgm("party", { paused: m.light === "RED", fast: m.light === "YELLOW" });
+    } else if (tick.gameId === "safe_zone") {
+      sound.setBgm("party", { paused: m.stage !== "MUSIC" });
+    } else if (tick.gameId === "laser_grid" || tick.gameId === "monster_chase") {
+      const fast = (m.rage || m.level || 1) >= 4 || tick.remaining <= 10.0;
+      sound.setBgm("intense", { fast });
+    } else {
+      const fast = Boolean(m.fever) || tick.remaining <= 10.0;
+      sound.setBgm("action", { fast });
+    }
   }
 
   // Timer
@@ -1180,8 +1211,17 @@ function wireEvents() {
     };
   });
 
+  document.querySelectorAll(".btn-bgm-toggle").forEach((btn) => {
+    btn.onclick = () => {
+      sound.toggleBgm();
+      syncMuteButtons();
+    };
+  });
+
   document.querySelectorAll(".emote-btn").forEach((btn) => {
-    btn.onclick = () => input.sendEmote(btn.dataset.emote);
+    btn.onclick = () => {
+      input.sendEmote(btn.dataset.emote);
+    };
   });
 
   // Auto-enable touch controls on mobile/tablet devices + manual 🕹️ toggle
@@ -1222,6 +1262,7 @@ function wireEvents() {
 wireEvents();
 syncMuteButtons();
 fetchServerInfo();
+sound.setBgm("lobby");
 
 // Pre-fill room code if invited via ?room=XXXX link
 const params = new URLSearchParams(location.search);

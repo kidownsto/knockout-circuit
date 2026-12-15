@@ -38,6 +38,7 @@ export class ArenaRenderer {
     this.particles = [];
     this.rings = [];
     this.shake = 0;
+    this._lastTileSfxAt = 0;
     this._running = false;
     this._lastFrameAt = performance.now();
     this._raf = this._raf.bind(this);
@@ -126,6 +127,10 @@ export class ArenaRenderer {
           break;
         case "tile_break":
           this._burst(ev.x, ev.y, "#ff922b", 9, 115);
+          if (performance.now() - this._lastTileSfxAt > 110) {
+            this._lastTileSfxAt = performance.now();
+            this.sound.tileBreak();
+          }
           break;
         case "powerup":
           this._burst(ev.x, ev.y, "#ffcc00", 16, 190);
@@ -364,10 +369,14 @@ export class ArenaRenderer {
       if (a.alive !== b.alive) return a.alive ? 1 : -1;
       return a.y - b.y;
     });
+    let myOverlay = null;
     for (const p of players) {
       if (!p.alive && p.fall >= 1) continue;
       const pos = this._interpPos(p, alpha);
-      this._drawPlayer(ctx, p, pos.x, pos.y, now, gameId);
+      const info = this._drawPlayer(ctx, p, pos.x, pos.y, now, gameId);
+      if (p.id === this.myId && p.alive && info) {
+        myOverlay = info;
+      }
     }
 
     // 4. Foreground effects (active lasers, zaps, dropped pixel crown, boss monster)
@@ -375,6 +384,11 @@ export class ArenaRenderer {
     if (gameId === "red_light") this._drawRedLightForeground(ctx, map);
     if (gameId === "crown_keep") this._drawCrownForeground(ctx, map, now);
     if (gameId === "monster_chase") this._drawMonsterForeground(ctx, map, alpha, now);
+
+    // 4.5 Always draw local player's enlarged nameplate & indicator on top so crowds never hide you!
+    if (myOverlay) {
+      this._drawSelfOverlay(ctx, myOverlay, now);
+    }
 
     // 5. Crisp square pixel particles
     for (const pt of this.particles) {
@@ -695,374 +709,6 @@ export class ArenaRenderer {
     for (const pil of map.pillars || []) {
       this._drawPixelPillar(ctx, pil.x, pil.y, pil.r);
     }
-  }
-
-  _drawSafeZoneMap(ctx, map, now) {
-    const [l, t, r, b] = map.bounds || [54, 62, 906, 554];
-    const stage = map.stage || "MUSIC";
-    const wave = map.wave || 1;
-    const timer = map.stageTimer ?? 0;
-
-    ctx.fillStyle = "#120c1e";
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-
-    // 16-bit Retro Party Dance Floor!
-    const tile = 32;
-    const beat = Math.floor(now / 260);
-    for (let y = t; y < b; y += tile) {
-      for (let x = l; x < r; x += tile) {
-        const gx = Math.floor(x / tile);
-        const gy = Math.floor(y / tile);
-        const even = ((gx + gy) & 1) === 0;
-        let col;
-        if (stage === "JUDGE") {
-          // Electrified red danger floor outside safe chairs!
-          col = (gx + gy + beat) % 2 === 0 ? "#7a1426" : "#5c0e1c";
-        } else if (stage === "MUSIC") {
-          // Subtle musical party-tile pulse
-          const pulse = (gx * 3 + gy * 5 + beat) % 11 === 0;
-          col = pulse ? "#362b5c" : even ? "#241d3d" : "#1d1733";
-        } else {
-          col = even ? "#212642" : "#1a1f36";
-        }
-        ctx.fillStyle = col;
-        ctx.fillRect(x, y, Math.min(tile, r - x), Math.min(tile, b - y));
-      }
-    }
-
-    // Center decorative musical note emblem during MUSIC
-    if (stage === "MUSIC") {
-      const cx = Math.round((l + r) / 2);
-      const cy = Math.round((t + b) / 2);
-      const bob = Math.round(Math.sin(now * 0.008) * 5);
-      ctx.fillStyle = "rgba(132, 94, 247, 0.16)";
-      ctx.fillRect(cx - 56, cy - 56, 112, 112);
-      ctx.strokeStyle = "#845ef7";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(cx - 56, cy - 56, 112, 112);
-      ctx.fillStyle = "#d0bfff";
-      ctx.font = `bold 36px ${PIXEL_FONT}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("♪", cx, cy + bob);
-    }
-
-    // Arena frame
-    const frameCol = stage === "JUDGE" ? "#ff3b5c" : stage === "SCRAMBLE" ? "#ffcc00" : "#845ef7";
-    ctx.strokeStyle = "#0a0612";
-    ctx.lineWidth = 8;
-    ctx.strokeRect(l, t, r - l, b - t);
-    ctx.strokeStyle = frameCol;
-    ctx.lineWidth = 4;
-    ctx.strokeRect(l, t, r - l, b - t);
-
-    // Top-center Retro Arcade Status Banner
-    let bannerText;
-    let bannerCol;
-    if (stage === "MUSIC") {
-      bannerText = `♪ WAVE ${wave} — 음악 중! (곧 의자 ${map.nextChairs || 1}개 등장) ♪`;
-      bannerCol = "#d0bfff";
-    } else if (stage === "SCRAMBLE") {
-      bannerText = `🪑 의자 ${(map.chairs || []).length}개 오픈! 남은 시간 ${timer.toFixed(1)}초`;
-      bannerCol = timer <= 1.6 ? "#ff3b5c" : "#ffcc00";
-    } else {
-      bannerText = `⚡ WAVE ${wave} 심판! 의자 밖 전원 탈락! ⚡`;
-      bannerCol = "#ff3b5c";
-    }
-    ctx.fillStyle = "#141020";
-    ctx.fillRect(WORLD_W / 2 - 220, 10, 440, 38);
-    ctx.strokeStyle = "#08050f";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(WORLD_W / 2 - 220, 10, 440, 38);
-    ctx.strokeStyle = bannerCol;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(WORLD_W / 2 - 220, 10, 440, 38);
-    ctx.fillStyle = bannerCol;
-    ctx.font = `bold 15px ${PIXEL_FONT}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(bannerText, WORLD_W / 2, 29);
-
-    // Draw Safe Zone Chairs!
-    const blink = Math.floor(now / 150) % 2 === 0;
-    for (const ch of map.chairs || []) {
-      const cx = Math.round(ch.x);
-      const cy = Math.round(ch.y);
-      const cr = Math.round(ch.r);
-      const isMine = ch.occupantId === this.myId;
-
-      let fillCol = "rgba(255, 204, 0, 0.16)";
-      let rimCol = blink ? "#ffcc00" : "#ffd43b";
-      let tag = "OPEN";
-
-      if (stage === "JUDGE") {
-        fillCol = "rgba(56, 217, 169, 0.34)";
-        rimCol = "#38d9a9";
-        tag = ch.occupied ? "SAFE!" : "EMPTY";
-      } else if (ch.contested) {
-        fillCol = "rgba(255, 107, 53, 0.32)";
-        rimCol = blink ? "#ff3b5c" : "#ff922b";
-        tag = "FIGHT!";
-      } else if (ch.occupied) {
-        fillCol = isMine ? "rgba(56, 217, 169, 0.32)" : "rgba(77, 171, 247, 0.24)";
-        rimCol = isMine ? "#38d9a9" : "#4dabf7";
-        tag = isMine ? "★ SAFE" : "TAKEN";
-      }
-
-      // Square retro safe-zone pad
-      ctx.fillStyle = fillCol;
-      ctx.fillRect(cx - cr, cy - cr, cr * 2, cr * 2);
-      ctx.strokeStyle = "#120c1c";
-      ctx.lineWidth = 6;
-      ctx.strokeRect(cx - cr, cy - cr, cr * 2, cr * 2);
-      ctx.strokeStyle = rimCol;
-      ctx.lineWidth = 3;
-      ctx.strokeRect(cx - cr, cy - cr, cr * 2, cr * 2);
-
-      // Corner pixel brackets
-      ctx.fillStyle = rimCol;
-      ctx.fillRect(cx - cr - 2, cy - cr - 2, 8, 8);
-      ctx.fillRect(cx + cr - 6, cy - cr - 2, 8, 8);
-      ctx.fillRect(cx - cr - 2, cy + cr - 6, 8, 8);
-      ctx.fillRect(cx + cr - 6, cy + cr - 6, 8, 8);
-
-      // 16-bit Pixel Chair sprite centered inside safe zone
-      ctx.drawImage(sprites.chair, cx - 18, cy - 18, 36, 36);
-
-      // Status micro-label underneath chair pad
-      ctx.fillStyle = "#120c1c";
-      ctx.fillRect(cx - 26, cy + cr + 3, 52, 15);
-      ctx.fillStyle = rimCol;
-      ctx.font = `bold 10.5px ${PIXEL_FONT}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(tag, cx, cy + cr + 11);
-    }
-  }
-
-  _drawMonsterChaseMap(ctx, map, now) {
-    const [l, t, r, b] = map.bounds || [36, 58, 924, 564];
-    const rage = map.rage || 1;
-    const m = map.monster;
-
-    ctx.fillStyle = rage >= 4 ? "#1f0912" : "#110c1a";
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-
-    // 16-bit Dark Stone Dungeon Floor
-    const tile = 32;
-    for (let y = t; y < b; y += tile) {
-      for (let x = l; x < r; x += tile) {
-        const even = ((Math.floor(x / tile) + Math.floor(y / tile)) & 1) === 0;
-        ctx.fillStyle = rage >= 4
-          ? even ? "#2d1a24" : "#25141d"
-          : even ? "#212136" : "#1a1a2c";
-        ctx.fillRect(x, y, Math.min(tile, r - x), Math.min(tile, b - y));
-        if ((x * 5 + y * 7) % 128 === 0) {
-          ctx.fillStyle = "rgba(255,255,255,0.04)";
-          ctx.fillRect(x + 4, y + 6, 8, 2);
-        }
-      }
-    }
-
-    // Flickering pixel torches in 4 dungeon corners
-    const flicker = Math.floor(now / 120) % 2;
-    const torches = [
-      [l + 14, t + 14],
-      [r - 14, t + 14],
-      [l + 14, b - 14],
-      [r - 14, b - 14],
-    ];
-    for (const [tx, ty] of torches) {
-      ctx.fillStyle = "rgba(255, 146, 43, 0.16)";
-      ctx.fillRect(tx - 18, ty - 18, 36, 36);
-      ctx.fillStyle = "#ff6b35";
-      ctx.fillRect(tx - 5, ty - 5 - flicker, 10, 10);
-      ctx.fillStyle = "#ffcc00";
-      ctx.fillRect(tx - 3, ty - 3 - flicker, 6, 6);
-    }
-
-    // Dungeon border
-    const borderCol = rage >= 4 ? "#ff3b5c" : rage >= 3 ? "#ff922b" : "#6741d9";
-    ctx.strokeStyle = "#08050f";
-    ctx.lineWidth = 8;
-    ctx.strokeRect(l, t, r - l, b - t);
-    ctx.strokeStyle = borderCol;
-    ctx.lineWidth = 4;
-    ctx.strokeRect(l, t, r - l, b - t);
-
-    // Top Retro Arcade Status Banner
-    let bannerText = `👾 RAGE Lv.${rage} — 괴물을 피해 끝까지 도망치세요!`;
-    let bannerCol = "#d0bfff";
-    if (m) {
-      if (m.state === "SLEEP") {
-        bannerText = "👾 괴물이 곧 깨어납니다! 거리를 벌리세요!";
-        bannerCol = "#ffcc00";
-      } else if (m.state === "TELEGRAPH") {
-        bannerText = "⚠️ 괴물 돌진 예고! 옆이나 기둥 뒤로 피하세요! ⚠️";
-        bannerCol = "#ff3b5c";
-      } else if (m.state === "CHARGE") {
-        bannerText = "💥 괴물 맹돌진!! 💥";
-        bannerCol = "#ff3b5c";
-      } else if (m.stunned) {
-        bannerText = "💫 괴물 박치기 기절! 지금 도망치세요! 💫";
-        bannerCol = "#38d9a9";
-      } else if (rage >= 4) {
-        bannerText = "🔥 괴물 광폭화 (BERSERK)! 부스트 패드를 활용하세요! 🔥";
-        bannerCol = "#ff6b6b";
-      }
-    }
-    ctx.fillStyle = "#141020";
-    ctx.fillRect(WORLD_W / 2 - 245, 10, 490, 38);
-    ctx.strokeStyle = "#08050f";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(WORLD_W / 2 - 245, 10, 490, 38);
-    ctx.strokeStyle = bannerCol;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(WORLD_W / 2 - 245, 10, 490, 38);
-    ctx.fillStyle = bannerCol;
-    ctx.font = `bold 14.5px ${PIXEL_FONT}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(bannerText, WORLD_W / 2, 29);
-
-    // Speed Boost Pads (4 flank pads with ready/cooldown visual)
-    const blink = Math.floor(now / 180) % 2 === 0;
-    for (const pad of map.pads || []) {
-      const px = Math.round(pad.x);
-      const py = Math.round(pad.y);
-      const pr = Math.round(pad.r);
-      ctx.save();
-      ctx.globalAlpha = pad.ready ? 1.0 : 0.32;
-      ctx.fillStyle = "#102a2e";
-      ctx.fillRect(px - pr, py - pr, pr * 2, pr * 2);
-      ctx.strokeStyle = blink ? "#63e6be" : "#20c997";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(px - pr, py - pr, pr * 2, pr * 2);
-      ctx.fillStyle = blink ? "#c3fae8" : "#38d9a9";
-      ctx.font = `bold 18px ${PIXEL_FONT}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("»", px, py + 1);
-      ctx.restore();
-    }
-
-    // Telegraphed red charge lane underneath players & monster!
-    if (m && (m.state === "TELEGRAPH" || m.state === "CHARGE")) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(l, t, r - l, b - t);
-      ctx.clip();
-      const ex = m.x + m.chargeDx * 430;
-      const ey = m.y + m.chargeDy * 430;
-      ctx.strokeStyle = m.state === "CHARGE" ? "rgba(255, 59, 92, 0.55)" : "rgba(255, 59, 92, 0.78)";
-      ctx.lineWidth = m.r * 1.45;
-      ctx.setLineDash([16, 10]);
-      ctx.beginPath();
-      ctx.moveTo(m.x, m.y);
-      ctx.lineTo(ex, ey);
-      ctx.stroke();
-
-      ctx.strokeStyle = "#ffcc00";
-      ctx.lineWidth = 3;
-      ctx.setLineDash([10, 8]);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 6 Stone Dungeon Pillars
-    for (const pil of map.pillars || []) {
-      this._drawPixelPillar(ctx, pil.x, pil.y, pil.r);
-    }
-  }
-
-  _drawMonsterForeground(ctx, map, alpha, now) {
-    const m = map.monster;
-    if (!m) return;
-
-    // Interpolate monster position smoothly
-    let mx = m.x;
-    let my = m.y;
-    if (this.prevMonster && Math.hypot(m.x - this.prevMonster.x, m.y - this.prevMonster.y) < 120) {
-      mx = this.prevMonster.x + (m.x - this.prevMonster.x) * alpha;
-      my = this.prevMonster.y + (m.y - this.prevMonster.y) * alpha;
-    }
-
-    // Draw target lock-on indicator above the player currently chased by the monster
-    if (m.targetId && m.state !== "SLEEP" && !m.stunned) {
-      const targetP = (this.tick?.players || []).find((p) => p.id === m.targetId && p.alive);
-      if (targetP) {
-        const pos = this._interpPos(targetP, alpha);
-        const tx = Math.round(pos.x);
-        const ty = Math.round(pos.y - 44 + (Math.floor(now / 180) % 2) * 3);
-        ctx.fillStyle = "#120c1c";
-        ctx.fillRect(tx - 32, ty - 9, 64, 17);
-        ctx.strokeStyle = "#ff3b5c";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(tx - 32, ty - 9, 64, 17);
-        ctx.fillStyle = "#ff6b6b";
-        ctx.font = `bold 10.5px ${PIXEL_FONT}`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("! TARGET", tx, ty);
-      }
-    }
-
-    // Vibrate monster during TELEGRAPH charge buildup
-    if (m.state === "TELEGRAPH") {
-      mx += (Math.random() - 0.5) * 6;
-      my += (Math.random() - 0.5) * 6;
-    }
-
-    const rx = Math.round(mx);
-    const ry = Math.round(my);
-    const size = Math.round(m.r * 2.65);
-
-    ctx.save();
-    // Heavy boss shadow
-    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
-    ctx.fillRect(rx - Math.round(size * 0.4), ry + Math.round(size * 0.3), Math.round(size * 0.8), 9);
-
-    // Danger catch-radius floor frame
-    const rage = map.rage || 1;
-    if (m.state !== "SLEEP" && !m.stunned) {
-      const rr = Math.round(m.r + 3);
-      ctx.strokeStyle = m.state === "CHARGE" || rage >= 4 ? "#ff3b5c" : "rgba(255, 59, 92, 0.65)";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(rx - rr, ry - rr + 4, rr * 2, rr * 2);
-    }
-
-    // Pick 24x24 boss sprite pose
-    let pose = "walk1";
-    if (m.stunned) {
-      pose = "stun";
-    } else if (m.state === "TELEGRAPH" || m.state === "CHARGE") {
-      pose = "charge";
-    } else if (Math.floor(now / 170) % 2 === 1) {
-      pose = "walk2";
-    }
-
-    const spr = sprites.monster[pose] || sprites.monster.walk1;
-    ctx.save();
-    ctx.translate(rx, ry);
-    if (m.fx < 0) ctx.scale(-1, 1);
-    ctx.drawImage(spr, -Math.round(size / 2), -Math.round(size * 0.56), size, size);
-    ctx.restore();
-
-    // Boss overhead badge (SLEEP / STUN / BOSS)
-    if (m.stunned) {
-      const spin = Math.floor(now / 120) % 2 === 0 ? -10 : 10;
-      ctx.fillStyle = "#ffcc00";
-      ctx.fillRect(rx + spin - 4, ry - Math.round(size * 0.56), 8, 8);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(rx - spin - 3, ry - Math.round(size * 0.60), 6, 6);
-    } else if (m.state === "SLEEP") {
-      ctx.fillStyle = "#ffcc00";
-      ctx.font = `bold 13px ${PIXEL_FONT}`;
-      ctx.textAlign = "center";
-      ctx.fillText("Zzz...", rx, ry - Math.round(size * 0.56));
-    }
-
-    ctx.restore();
   }
 
   _drawRedLightForeground(ctx, map) {
@@ -1805,17 +1451,6 @@ export class ArenaRenderer {
     ctx.drawImage(spr, -Math.round(drawSize / 2), -Math.round(drawSize * 0.58), drawSize, drawSize);
     ctx.restore();
 
-    // "ME" blinking pixel arrow above head so you never lose yourself in 8-player chaos
-    if (isMe && p.alive && !p.crown) {
-      const arrowY = ry - Math.round(drawSize * 0.72) - jumpLift + (Math.floor(now / 260) % 2) * 3;
-      ctx.fillStyle = "#120c1c";
-      ctx.fillRect(rx - 6, arrowY - 7, 12, 5);
-      ctx.fillRect(rx - 3, arrowY - 2, 6, 4);
-      ctx.fillStyle = "#ffcc00";
-      ctx.fillRect(rx - 4, arrowY - 6, 8, 3);
-      ctx.fillRect(rx - 2, arrowY - 3, 4, 3);
-    }
-
     // Pixel Crown hovering above head
     if (p.crown && p.alive) {
       const bob = Math.round(Math.sin(now * 0.01) * 3);
@@ -1851,23 +1486,67 @@ export class ArenaRenderer {
       ctx.fillText(p.emote, rx, ey);
     }
 
-    // Crisp retro pixel nameplate
-    if (p.alive) {
-      ctx.font = `bold 12px ${PIXEL_FONT}`;
-      const label = isMe ? `★${p.name}` : p.name;
-      const tw = Math.ceil(ctx.measureText(label).width);
-      const py = ry + Math.round(drawSize * 0.45) + 12;
-      ctx.fillStyle = "#120c1c";
-      ctx.fillRect(rx - Math.round(tw / 2) - 6, py - 9, tw + 12, 18);
-      ctx.strokeStyle = p.teamColor || (isMe ? "#ffcc00" : "#5e5285");
+    // Compact retro pixel nameplate for OTHER players (local player's enlarged badge draws in top overlay pass)
+    if (p.alive && !isMe) {
+      const fontSize = 12;
+      const boxH = 18;
+      const padX = 6;
+      ctx.font = `bold ${fontSize}px ${PIXEL_FONT}`;
+      const tw = Math.ceil(ctx.measureText(p.name).width);
+      const py = ry + Math.round(drawSize * 0.44) + 11;
+      const bx = rx - Math.round(tw / 2) - padX;
+      const by = py - Math.round(boxH / 2);
+
+      ctx.fillStyle = "rgba(18, 12, 28, 0.86)";
+      ctx.fillRect(bx, by, tw + padX * 2, boxH);
+      ctx.strokeStyle = p.teamColor || "#6c5d99";
       ctx.lineWidth = 2;
-      ctx.strokeRect(rx - Math.round(tw / 2) - 6, py - 9, tw + 12, 18);
-      ctx.fillStyle = isMe ? "#ffcc00" : "#f8fafc";
+      ctx.strokeRect(bx, by, tw + padX * 2, boxH);
+      ctx.fillStyle = "#f1f5f9";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(label, rx, py + 1);
+      ctx.fillText(p.name, rx, py + 1);
     }
 
+    ctx.restore();
+    return { p, rx, ry, drawSize, jumpLift };
+  }
+
+  _drawSelfOverlay(ctx, { p, rx, ry, drawSize, jumpLift }, now) {
+    ctx.save();
+    // "ME" blinking pixel arrow above head (always on top of crowds!)
+    if (!p.crown) {
+      const arrowY = ry - Math.round(drawSize * 0.74) - jumpLift + (Math.floor(now / 240) % 2) * 3;
+      ctx.fillStyle = "#120c1c";
+      ctx.fillRect(rx - 9, arrowY - 9, 18, 6);
+      ctx.fillRect(rx - 5, arrowY - 3, 10, 5);
+      ctx.fillStyle = "#ffcc00";
+      ctx.fillRect(rx - 7, arrowY - 7, 14, 4);
+      ctx.fillRect(rx - 3, arrowY - 3, 6, 3);
+    }
+
+    // Enlarged high-contrast bright gold nameplate ONLY for the player's own controlled character!
+    const fontSize = 18;
+    const boxH = 26;
+    const padX = 10;
+    ctx.font = `bold ${fontSize}px ${PIXEL_FONT}`;
+    const label = `★ ${p.name}`;
+    const tw = Math.ceil(ctx.measureText(label).width);
+    const py = ry + Math.round(drawSize * 0.48) + 16;
+    const bx = rx - Math.round(tw / 2) - padX;
+    const by = py - Math.round(boxH / 2);
+
+    ctx.fillStyle = "#120c1c";
+    ctx.fillRect(bx - 2, by - 2, tw + padX * 2 + 4, boxH + 4);
+    ctx.fillStyle = "#ffcc00";
+    ctx.fillRect(bx, by, tw + padX * 2, boxH);
+    ctx.strokeStyle = "#fff9db";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bx + 1, by + 1, tw + padX * 2 - 2, boxH - 2);
+    ctx.fillStyle = "#120c1c";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, rx, py + 1);
     ctx.restore();
   }
 }

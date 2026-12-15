@@ -143,7 +143,8 @@
           <button id="btn-copy-invite" class="btn btn-accent btn-sm">🔗 초대 링크 복사</button>
         </div>
         <div class="topbar-right">
-          <button class="btn btn-ghost btn-sm btn-mute-toggle" title="효과음 켜기/끄기">🔊 효과음 ON</button>
+          <button class="btn btn-ghost btn-sm btn-bgm-toggle" title="배경음악 켜기/끄기">🎵 BGM ON</button>
+          <button class="btn btn-ghost btn-sm btn-mute-toggle" title="전체 소리 켜기/끄기">🔊 소리 ON</button>
           <button id="btn-leave-room" class="btn btn-danger btn-sm">나가기</button>
         </div>
       </header>
@@ -234,7 +235,8 @@
             <div class="dash-bar"><div id="hud-dash-fill" class="dash-fill"></div></div>
           </div>
           <button id="btn-touch-toggle" class="btn btn-ghost btn-sm" title="터치 조이스틱 켜기/끄기">🕹️</button>
-          <button class="btn btn-ghost btn-sm btn-mute-toggle">🔊</button>
+          <button class="btn btn-ghost btn-sm btn-bgm-toggle" title="배경음악 켜기/끄기">🎵</button>
+          <button class="btn btn-ghost btn-sm btn-mute-toggle" title="전체 소리 켜기/끄기">🔊</button>
         </div>
       </header>
 
@@ -280,14 +282,18 @@
         </aside>
       </div>
 
-      <!-- Mobile / Tablet Multitouch Controls (auto-shown on touch devices or via 🕹️ toggle) -->
+      <!-- Mobile / Tablet Multitouch Controls (inset from screen edges to avoid OS swipe conflicts) -->
       <div id="touch-controls" class="touch-controls hidden">
-        <div id="touch-joy-zone" class="touch-joy-zone" aria-label="이동 조이스틱">
+        <div id="touch-joy-zone" class="touch-joy-zone" aria-label="원형 이동 조이스틱">
           <div class="joy-base">
-            <div class="joy-cross-h"></div>
-            <div class="joy-cross-v"></div>
+            <span class="joy-arrow up">▲</span>
+            <span class="joy-arrow down">▼</span>
+            <span class="joy-arrow left">◀</span>
+            <span class="joy-arrow right">▶</span>
+            <div class="joy-ring-inner"></div>
             <div id="touch-joy-knob" class="joy-knob"></div>
           </div>
+          <span class="joy-caption">MOVE</span>
         </div>
         <div class="touch-action-zone">
           <div class="touch-mini-emotes">
@@ -297,7 +303,8 @@
             <button data-emote="4" class="touch-emote-btn" type="button">💪</button>
           </div>
           <button id="btn-touch-dash" class="touch-dash-btn ready" type="button">
-            <span>DASH</span>
+            <span class="dash-bolt">⚡</span>
+            <span class="dash-word">DASH</span>
             <small id="touch-dash-sub">READY</small>
           </button>
         </div>

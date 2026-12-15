@@ -1752,15 +1752,16 @@ kbd {
 }
 
 /* ==================== MOBILE / TABLET LANDSCAPE TOUCH CONTROLS ==================== */
+/* Inset both horizontally AND vertically from screen edges so OS edge/home swipes never collide */
 .touch-controls {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 10px;
+  bottom: 20%;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  padding: 0 18px;
+  padding: 0 max(52px, calc(env(safe-area-inset-right) + 42px)) 0 max(52px, calc(env(safe-area-inset-left) + 42px));
   pointer-events: none;
   z-index: 35;
   user-select: none;
@@ -1770,72 +1771,99 @@ kbd {
 }
 
 .touch-joy-zone {
-  width: 126px;
-  height: 126px;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px;
   touch-action: none;
   pointer-events: auto;
-  opacity: 0.86;
+  opacity: 0.84;
   flex-shrink: 0;
+  transition: opacity 0.12s;
+}
+
+.touch-joy-zone:active {
+  opacity: 0.98;
 }
 
 .joy-base {
   position: relative;
-  width: 112px;
-  height: 112px;
-  background: rgba(21, 16, 36, 0.88);
-  border: 4px solid var(--border-light);
-  box-shadow: 0 5px 0 var(--border-dark), inset 0 0 0 3px var(--border-dark);
+  width: 122px;
+  height: 122px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(34, 26, 54, 0.72) 0%, rgba(14, 9, 26, 0.88) 100%);
+  border: 4px solid rgba(255, 204, 0, 0.75);
+  box-shadow: 0 0 0 3px var(--border-dark), 0 6px 14px rgba(0, 0, 0, 0.55);
   display: grid;
   place-items: center;
 }
 
-.joy-cross-h {
+.joy-ring-inner {
   position: absolute;
-  width: 72%;
-  height: 6px;
-  background: rgba(171, 160, 204, 0.22);
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 255, 255, 0.22);
+  pointer-events: none;
 }
 
-.joy-cross-v {
+.joy-arrow {
   position: absolute;
-  width: 6px;
-  height: 72%;
-  background: rgba(171, 160, 204, 0.22);
+  font-size: 12px;
+  color: rgba(255, 243, 191, 0.65);
+  pointer-events: none;
+  line-height: 1;
 }
+.joy-arrow.up { top: 8px; left: 50%; transform: translateX(-50%); }
+.joy-arrow.down { bottom: 8px; left: 50%; transform: translateX(-50%); }
+.joy-arrow.left { left: 9px; top: 50%; transform: translateY(-50%); }
+.joy-arrow.right { right: 9px; top: 50%; transform: translateY(-50%); }
 
 .joy-knob {
   position: relative;
   z-index: 2;
-  width: 46px;
-  height: 46px;
-  background: var(--gold);
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3bf 0%, #ffcc00 45%, #d97706 100%);
   border: 4px solid var(--border-dark);
-  box-shadow: inset 0 4px 0 #fff3bf, inset 0 -4px 0 #d97706, 0 4px 0 var(--border-dark);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(255, 255, 255, 0.35);
   pointer-events: none;
+}
+
+.joy-caption {
+  font-size: 11px;
+  color: #fff3bf;
+  background: rgba(18, 12, 30, 0.82);
+  border: 2px solid var(--border-dark);
+  padding: 2px 8px;
+  letter-spacing: 0.08em;
 }
 
 .touch-action-zone {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 24px;
   touch-action: none;
   pointer-events: auto;
-  opacity: 0.88;
+  opacity: 0.9;
 }
 
 .touch-mini-emotes {
-  display: flex;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, 34px);
+  gap: 5px;
 }
 
 .touch-emote-btn {
   width: 34px;
   height: 34px;
-  background: rgba(21, 16, 36, 0.9);
-  border: 2px solid var(--border-mid);
+  border-radius: 50%;
+  background: rgba(21, 16, 36, 0.88);
+  border: 2px solid var(--border-light);
   box-shadow: 0 3px 0 var(--border-dark);
   font-size: 15px;
   cursor: pointer;
@@ -1844,23 +1872,30 @@ kbd {
 
 .touch-dash-btn {
   width: 98px;
-  height: 82px;
-  background: #334155;
+  height: 98px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #475569 0%, #1e293b 100%);
   border: 4px solid var(--border-dark);
-  box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.22), 0 5px 0 var(--border-dark);
+  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.45), 0 6px 14px rgba(0, 0, 0, 0.6);
   color: #cbd5e1;
   font-family: var(--font-pixel);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 1px;
   cursor: pointer;
   touch-action: none;
 }
 
-.touch-dash-btn span {
-  font-size: 18px;
+.touch-dash-btn .dash-bolt {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.touch-dash-btn .dash-word {
+  font-size: 16px;
+  letter-spacing: 0.04em;
 }
 
 .touch-dash-btn small {
@@ -1869,18 +1904,28 @@ kbd {
 }
 
 .touch-dash-btn.ready {
-  background: #12b886;
-  color: #0b1612;
+  background: radial-gradient(circle at 35% 28%, #63e6be 0%, #12b886 58%, #099268 100%);
+  color: #091712;
   border-color: var(--border-dark);
+  box-shadow:
+    0 0 0 4px #ffcc00,
+    0 0 20px rgba(56, 217, 169, 0.7),
+    0 6px 14px rgba(0, 0, 0, 0.6);
+  animation: dashReadyPulse 1.3s ease-in-out infinite;
 }
 
 .touch-dash-btn.ready small {
-  color: #0b1612;
+  color: #091712;
+}
+
+@keyframes dashReadyPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
 }
 
 .touch-dash-btn.pressed {
-  transform: translateY(4px);
-  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.35), 0 1px 0 var(--border-dark);
+  animation: none;
+  transform: scale(0.93) translateY(3px);
 }
 
 body.touch-mode .game-controls-bar {
@@ -1944,7 +1989,7 @@ body.touch-mode #view-game {
     width: min(100%, calc((100dvh - 54px) * 1.6));
   }
   .game-feed {
-    left: 156px;
+    left: 175px;
     bottom: 6px;
     max-width: 240px;
     opacity: 0.82;
@@ -1955,11 +2000,6 @@ body.touch-mode #view-game {
   .feed-item {
     font-size: 10.5px;
     padding: 2px 6px;
-  }
-  .touch-mini-emotes {
-    display: grid;
-    grid-template-columns: repeat(2, 34px);
-    gap: 5px;
   }
   .intro-card {
     padding: 14px 18px;
@@ -1984,25 +2024,28 @@ body.touch-mode #view-game {
     margin-top: 6px;
     font-size: 36px;
   }
+  /* Inset nicely away from bottom home bar AND left/right edge swipe zones */
   .touch-controls {
-    bottom: 6px;
-    padding: 0 12px;
+    bottom: 18%;
+    padding: 0 max(48px, calc(env(safe-area-inset-right) + 38px)) 0 max(48px, calc(env(safe-area-inset-left) + 38px));
   }
-  .touch-joy-zone {
+  .joy-base {
     width: 112px;
     height: 112px;
   }
-  .joy-base {
-    width: 100px;
-    height: 100px;
-  }
   .joy-knob {
-    width: 40px;
-    height: 40px;
+    width: 46px;
+    height: 46px;
   }
   .touch-dash-btn {
-    width: 88px;
-    height: 74px;
+    width: 90px;
+    height: 90px;
+  }
+  .touch-dash-btn .dash-bolt {
+    font-size: 20px;
+  }
+  .touch-dash-btn .dash-word {
+    font-size: 15px;
   }
   .shame-avatar-box {
     width: 110px;
