@@ -48,6 +48,7 @@ export class InputController {
         } catch {}
         const refEl = this.joyBase || this.joyZone;
         const rect = refEl.getBoundingClientRect();
+        this._joyMaxR = Math.max(24, Math.round(rect.width * 0.31));
         this._joyOrigin = {
           x: rect.left + rect.width / 2,
           y: rect.top + rect.height / 2,

@@ -1752,16 +1752,16 @@ kbd {
 }
 
 /* ==================== MOBILE / TABLET LANDSCAPE TOUCH CONTROLS ==================== */
-/* Inset both horizontally AND vertically from screen edges so OS edge/home swipes never collide */
+/* Same size & pixel-perfect mirror symmetry; safely clear of OS swipe zones without crowding center */
 .touch-controls {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 20%;
+  bottom: 11%;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  padding: 0 max(52px, calc(env(safe-area-inset-right) + 42px)) 0 max(52px, calc(env(safe-area-inset-left) + 42px));
+  padding: 0 max(34px, calc(env(safe-area-inset-right) + 22px)) 0 max(34px, calc(env(safe-area-inset-left) + 22px));
   pointer-events: none;
   z-index: 35;
   user-select: none;
@@ -1771,16 +1771,24 @@ kbd {
 }
 
 .touch-joy-zone {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  padding: 8px;
+  padding: 0;
   touch-action: none;
   pointer-events: auto;
-  opacity: 0.84;
+  opacity: 0.86;
   flex-shrink: 0;
   transition: opacity 0.12s;
+}
+
+/* Generous invisible touch hit area without shifting layout symmetry by even 1px */
+.touch-joy-zone::before {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
 }
 
 .touch-joy-zone:active {
@@ -1789,8 +1797,8 @@ kbd {
 
 .joy-base {
   position: relative;
-  width: 122px;
-  height: 122px;
+  width: 110px;
+  height: 110px;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(34, 26, 54, 0.72) 0%, rgba(14, 9, 26, 0.88) 100%);
   border: 4px solid rgba(255, 204, 0, 0.75);
@@ -1801,8 +1809,8 @@ kbd {
 
 .joy-ring-inner {
   position: absolute;
-  width: 62px;
-  height: 62px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   border: 2px dashed rgba(255, 255, 255, 0.22);
   pointer-events: none;
@@ -1810,21 +1818,21 @@ kbd {
 
 .joy-arrow {
   position: absolute;
-  font-size: 12px;
+  font-size: 11px;
   color: rgba(255, 243, 191, 0.65);
   pointer-events: none;
   line-height: 1;
 }
-.joy-arrow.up { top: 8px; left: 50%; transform: translateX(-50%); }
-.joy-arrow.down { bottom: 8px; left: 50%; transform: translateX(-50%); }
-.joy-arrow.left { left: 9px; top: 50%; transform: translateY(-50%); }
-.joy-arrow.right { right: 9px; top: 50%; transform: translateY(-50%); }
+.joy-arrow.up { top: 7px; left: 50%; transform: translateX(-50%); }
+.joy-arrow.down { bottom: 7px; left: 50%; transform: translateX(-50%); }
+.joy-arrow.left { left: 8px; top: 50%; transform: translateY(-50%); }
+.joy-arrow.right { right: 8px; top: 50%; transform: translateY(-50%); }
 
 .joy-knob {
   position: relative;
   z-index: 2;
-  width: 52px;
-  height: 52px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #fff3bf 0%, #ffcc00 45%, #d97706 100%);
   border: 4px solid var(--border-dark);
@@ -1833,22 +1841,29 @@ kbd {
 }
 
 .joy-caption {
-  font-size: 11px;
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10.5px;
   color: #fff3bf;
   background: rgba(18, 12, 30, 0.82);
   border: 2px solid var(--border-dark);
-  padding: 2px 8px;
+  padding: 1px 7px;
   letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .touch-action-zone {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding-bottom: 24px;
+  gap: 8px;
+  padding: 0;
   touch-action: none;
   pointer-events: auto;
+  flex-shrink: 0;
   opacity: 0.9;
 }
 
@@ -1871,8 +1886,8 @@ kbd {
 }
 
 .touch-dash-btn {
-  width: 98px;
-  height: 98px;
+  width: 110px;
+  height: 110px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #475569 0%, #1e293b 100%);
   border: 4px solid var(--border-dark);
@@ -1883,23 +1898,23 @@ kbd {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 2px;
   cursor: pointer;
   touch-action: none;
 }
 
 .touch-dash-btn .dash-bolt {
-  font-size: 22px;
+  font-size: 24px;
   line-height: 1;
 }
 
 .touch-dash-btn .dash-word {
-  font-size: 16px;
+  font-size: 17px;
   letter-spacing: 0.04em;
 }
 
 .touch-dash-btn small {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--gold);
 }
 
@@ -1989,7 +2004,7 @@ body.touch-mode #view-game {
     width: min(100%, calc((100dvh - 54px) * 1.6));
   }
   .game-feed {
-    left: 175px;
+    left: 148px;
     bottom: 6px;
     max-width: 240px;
     opacity: 0.82;
@@ -2024,28 +2039,32 @@ body.touch-mode #view-game {
     margin-top: 6px;
     font-size: 36px;
   }
-  /* Inset nicely away from bottom home bar AND left/right edge swipe zones */
+  /* Symmetric 100x100 controls shifted slightly back toward corners while staying clear of OS swipes */
   .touch-controls {
-    bottom: 18%;
-    padding: 0 max(48px, calc(env(safe-area-inset-right) + 38px)) 0 max(48px, calc(env(safe-area-inset-left) + 38px));
+    bottom: max(52px, calc(env(safe-area-inset-bottom) + 34px));
+    padding: 0 max(32px, calc(env(safe-area-inset-right) + 20px)) 0 max(32px, calc(env(safe-area-inset-left) + 20px));
   }
   .joy-base {
-    width: 112px;
-    height: 112px;
+    width: 100px;
+    height: 100px;
+  }
+  .joy-ring-inner {
+    width: 50px;
+    height: 50px;
   }
   .joy-knob {
-    width: 46px;
-    height: 46px;
+    width: 42px;
+    height: 42px;
   }
   .touch-dash-btn {
-    width: 90px;
-    height: 90px;
+    width: 100px;
+    height: 100px;
   }
   .touch-dash-btn .dash-bolt {
-    font-size: 20px;
+    font-size: 22px;
   }
   .touch-dash-btn .dash-word {
-    font-size: 15px;
+    font-size: 16px;
   }
   .shame-avatar-box {
     width: 110px;
