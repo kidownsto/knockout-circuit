@@ -1391,30 +1391,6 @@ kbd {
   z-index: 15;
 }
 
-.game-feed {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  pointer-events: none;
-  z-index: 10;
-  max-width: 360px;
-}
-
-.feed-item {
-  background: rgba(18, 12, 30, 0.92);
-  border: 2px solid var(--border-dark);
-  border-left: 5px solid var(--accent);
-  padding: 5px 10px;
-  font-size: 13px;
-}
-
-.feed-item.ko { border-left-color: var(--danger); }
-.feed-item.win { border-left-color: var(--gold); }
-.feed-item.buff { border-left-color: var(--success); }
-
 .live-sidebar {
   background: var(--bg-card);
   border: 4px solid var(--border-dark);
@@ -2134,19 +2110,410 @@ body.touch-mode #view-game {
   .lobby-shell,
   .result-shell,
   .podium-shell {
-    padding: 10px 14px 18px;
+    padding: 6px max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left));
+    min-height: 0;
   }
+
+  /* ---- COMPACT ONE-SCREEN MOBILE HOME VIEW ---- */
   .hero {
-    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    text-align: left;
+    margin-bottom: 6px;
+    padding: 0 2px;
+  }
+  .hero-top-pills {
+    order: 2;
+    margin-bottom: 0;
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+  .hero-badge,
+  .stats-pill,
+  .hero-sub {
+    display: none;
+  }
+  .online-pill {
+    font-size: 11px;
+    padding: 3px 8px;
+    white-space: nowrap;
   }
   .hero-title {
-    font-size: 26px;
+    order: 1;
+    font-size: 20px;
+    line-height: 1.1;
+    text-shadow: 2px 2px 0 var(--border-dark);
   }
-  .hero-sub {
-    font-size: 12.5px;
+  .hero-title span {
+    text-shadow: 2px 2px 0 var(--border-dark);
+  }
+  .home-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
   }
   .card {
-    padding: 12px;
+    padding: 8px 10px;
+    box-shadow: inset 0 2px 0 var(--border-mid), 0 4px 0 var(--border-dark);
+  }
+  .card-title {
+    font-size: 14px;
+    margin-bottom: 6px;
+  }
+  .profile-card {
+    display: grid;
+    grid-template-columns: 1.16fr 0.84fr;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .profile-card .action-divider {
+    display: none;
+  }
+  .profile-setup-col .card-title {
+    display: none;
+  }
+  .avatar-stage {
+    gap: 8px;
+    margin: 0 0 5px;
+  }
+  .avatar-preview {
+    width: 46px;
+    height: 46px;
+    border-width: 3px;
+  }
+  .avatar-preview img {
+    width: 38px;
+    height: 38px;
+  }
+  .name-input-wrap label {
+    font-size: 10.5px;
+    margin-bottom: 2px;
+  }
+  .name-input-wrap input {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+  .avatar-meta-bar {
+    padding: 3px 7px;
+    margin-bottom: 5px;
+    font-size: 11px;
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  .avatar-meta-bar strong {
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .avatar-meta-bar span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .picker-block {
+    margin-bottom: 5px;
+  }
+  .picker-block:last-child {
+    margin-bottom: 0;
+  }
+  .picker-label {
+    font-size: 10.5px;
+    margin-bottom: 3px;
+  }
+  .avatar-picker-grid {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+  }
+  .avatar-opt {
+    min-height: 34px;
+    border-width: 2px;
+    padding: 1px;
+    box-shadow: 0 2px 0 var(--border-dark);
+  }
+  .avatar-opt img {
+    width: 28px;
+    height: 28px;
+  }
+  .picker-row {
+    gap: 5px;
+  }
+  .color-opt {
+    width: 22px;
+    height: 22px;
+    border-width: 2px;
+    box-shadow: 0 2px 0 var(--border-dark);
+  }
+  .join-actions {
+    gap: 6px;
+    justify-content: center;
+    padding-left: 10px;
+    border-left: 3px solid var(--border-dark);
+  }
+  .join-actions .btn-lg {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .join-actions .btn {
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+  .create-split-row {
+    gap: 6px;
+  }
+  .join-code-row {
+    gap: 6px;
+  }
+  .join-code-row input {
+    padding: 6px 8px;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+  .info-card .open-rooms-list {
+    min-height: 48px;
+    max-height: 110px;
+    margin-bottom: 8px;
+  }
+  .info-card .empty-hint {
+    padding: 10px;
+    font-size: 11.5px;
+  }
+  .info-card .lan-banner {
+    padding: 6px 8px;
+    margin-bottom: 0;
+  }
+  .info-card .mini-guide,
+  .seo-strip {
+    display: none;
+  }
+  .site-footer {
+    margin-top: 8px;
+    padding: 6px 0;
+    font-size: 11px;
+  }
+
+  /* ---- COMPACT ONE-SCREEN MOBILE LOBBY VIEW (ZERO SCROLL TO START!) ---- */
+  .lobby-shell {
+    gap: 5px;
+    padding-top: 4px;
+    padding-bottom: 6px;
+  }
+  .topbar {
+    padding: 3px 8px;
+    gap: 5px;
+    flex-wrap: nowrap;
+    border-width: 3px;
+    box-shadow: inset 0 2px 0 var(--border-mid), 0 2px 0 var(--border-dark);
+  }
+  .topbar-left,
+  .topbar-right {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  .brand-mini {
+    display: none;
+  }
+  .room-code-pill {
+    padding: 2px 6px;
+    font-size: 11px;
+    border-width: 2px;
+    white-space: nowrap;
+  }
+  .room-code-pill strong {
+    font-size: 12.5px;
+  }
+  .vis-badge {
+    font-size: 10.5px;
+    padding: 2px 6px;
+    white-space: nowrap;
+  }
+  .topbar .btn-sm {
+    padding: 3px 6px;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+  .lobby-grid {
+    grid-template-columns: 1.02fr 0.98fr;
+    gap: 7px;
+    align-items: start;
+  }
+  .roster-card,
+  .settings-card {
+    padding: 6px 8px;
+  }
+  .roster-card .card-header-row {
+    margin-bottom: 4px;
+    gap: 4px;
+  }
+  .roster-card .card-title {
+    margin-bottom: 0;
+    font-size: 12.5px;
+  }
+  .count-badge {
+    font-size: 10.5px;
+    padding: 1px 5px;
+  }
+  #host-roster-tools {
+    gap: 4px;
+  }
+  #host-roster-tools .btn-sm {
+    padding: 2px 6px;
+    font-size: 10.5px;
+  }
+  .roster-grid {
+    gap: 4px;
+  }
+  .slot-card {
+    padding: 3px 6px;
+    gap: 6px;
+    min-height: 40px;
+    border-width: 2px;
+    box-shadow: 0 2px 0 var(--border-dark);
+  }
+  .slot-card.empty {
+    font-size: 10.5px;
+  }
+  .slot-avatar {
+    width: 32px;
+    height: 32px;
+    border-width: 2px;
+  }
+  .slot-avatar img {
+    width: 26px;
+    height: 26px;
+  }
+  .slot-name-row {
+    font-size: 11.5px;
+    gap: 3px;
+  }
+  .tag-mini {
+    font-size: 9px;
+    padding: 1px 4px;
+    border-width: 1px;
+  }
+  .slot-team-picker {
+    margin-top: 2px;
+    gap: 3px;
+  }
+  .team-dot-btn {
+    padding: 1px 5px;
+    font-size: 9px;
+    border-width: 1px;
+  }
+  .team-hint {
+    margin-top: 4px;
+    padding: 3px 6px;
+    font-size: 10px;
+    border-width: 2px;
+  }
+  .lobby-side {
+    gap: 6px;
+  }
+  .settings-card .card-header-row {
+    margin-bottom: 3px;
+  }
+  .settings-card .card-title {
+    margin-bottom: 0;
+    font-size: 12.5px;
+  }
+  .host-tag {
+    font-size: 9.5px;
+    padding: 1px 5px;
+  }
+  .setting-group {
+    margin-bottom: 4px;
+  }
+  .setting-group label {
+    font-size: 10px;
+    margin-bottom: 2px;
+  }
+  .segmented {
+    padding: 2px;
+    gap: 3px;
+    border-width: 2px;
+  }
+  .seg-btn {
+    font-size: 10.5px;
+    padding: 3px 2px;
+  }
+  /* 2-column ultra-compact game chip grid -> all 7 games fit in ~104px! */
+  .game-checklist {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 3px;
+  }
+  .game-check-item {
+    padding: 2px 5px;
+    gap: 4px;
+    min-height: 24px;
+    border-width: 2px;
+  }
+  .game-check-item input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    flex-shrink: 0;
+  }
+  .game-check-icon {
+    font-size: 12px;
+    line-height: 1;
+  }
+  .game-check-text strong {
+    font-size: 10.5px;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .game-check-text small {
+    display: none;
+  }
+  /* Inline penalty label + input row so 🚀 게임 시작! sits cleanly above y=330px! */
+  .settings-card .setting-group:has(#input-penalty) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 5px;
+  }
+  .settings-card .setting-group:has(#input-penalty) label {
+    margin-bottom: 0;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .settings-card input[type="text"] {
+    padding: 3px 6px;
+    font-size: 11px;
+    min-width: 0;
+  }
+  #btn-start-match {
+    padding: 6px 10px;
+    font-size: 13.5px;
+  }
+  .guest-wait {
+    margin-top: 4px;
+    font-size: 11px;
+  }
+  .chat-card {
+    min-height: 0;
+    padding: 6px 8px;
+  }
+  .chat-card .card-title-sm {
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+  .chat-log {
+    min-height: 46px;
+    max-height: 70px;
+    padding: 4px 6px;
+    font-size: 11.5px;
+    margin-bottom: 5px;
+  }
+  .chat-form input {
+    padding: 4px 7px;
+    font-size: 11.5px;
+  }
+  .chat-form .btn-sm {
+    padding: 4px 8px;
+    font-size: 11px;
   }
   /* Lock in-game viewport to exact visualViewport height (--app-h) so browser tab bars never clip the arena! */
   #view-game.active {
@@ -2252,19 +2619,6 @@ body.touch-mode #view-game {
     height: auto;
     max-width: 100%;
     max-height: 100%;
-  }
-  .game-feed {
-    left: 148px;
-    bottom: 6px;
-    max-width: 240px;
-    opacity: 0.82;
-  }
-  .game-feed .feed-item:nth-last-child(n+3) {
-    display: none;
-  }
-  .feed-item {
-    font-size: 10.5px;
-    padding: 2px 6px;
   }
   .intro-card {
     padding: 12px 16px;

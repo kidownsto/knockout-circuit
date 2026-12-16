@@ -125,28 +125,30 @@
       <div class="home-grid">
         <!-- Profile & Create/Join Card -->
         <div class="card profile-card">
-          <h2 class="card-title">참가자 프로필</h2>
-          <div class="avatar-stage">
-            <div id="home-avatar-preview" class="avatar-preview">☕</div>
-            <div class="name-input-wrap">
-              <label for="input-nickname">닉네임 (최대 10자)</label>
-              <input id="input-nickname" type="text" maxlength="10" placeholder="닉네임 입력 (예: 김대리)" autocomplete="off" />
+          <div class="profile-setup-col">
+            <h2 class="card-title">참가자 프로필</h2>
+            <div class="avatar-stage">
+              <div id="home-avatar-preview" class="avatar-preview">☕</div>
+              <div class="name-input-wrap">
+                <label for="input-nickname">닉네임 (최대 10자)</label>
+                <input id="input-nickname" type="text" maxlength="10" placeholder="닉네임 입력 (예: 김대리)" autocomplete="off" />
+              </div>
             </div>
-          </div>
 
-          <div id="home-avatar-meta" class="avatar-meta-bar">
-            <strong>☕ 걸어다니는 아아</strong>
-            <span>커피내기 상징 · 얼음 동동 빨대 질주</span>
-          </div>
+            <div id="home-avatar-meta" class="avatar-meta-bar">
+              <strong>☕ 걸어다니는 아아</strong>
+              <span>커피내기 상징 · 얼음 동동 빨대 질주</span>
+            </div>
 
-          <div class="picker-block">
-            <span class="picker-label">캐릭터 선택 (기본 9종 + ★ 히든 3종 · 전용 오라/트레일)</span>
-            <div id="home-avatar-picker" class="picker-row avatar-picker-grid"></div>
-          </div>
+            <div class="picker-block">
+              <span class="picker-label">캐릭터 선택 (기본 9종 + ★ 히든 3종 · 전용 오라/트레일)</span>
+              <div id="home-avatar-picker" class="picker-row avatar-picker-grid"></div>
+            </div>
 
-          <div class="picker-block">
-            <span class="picker-label">대표 색상</span>
-            <div id="home-color-picker" class="picker-row"></div>
+            <div class="picker-block">
+              <span class="picker-label">대표 색상</span>
+              <div id="home-color-picker" class="picker-row"></div>
+            </div>
           </div>
 
           <div class="action-divider"></div>
@@ -366,9 +368,6 @@
           <div id="spectator-banner" class="spectator-banner hidden">
             👀 관전 중 — 다음 라운드부터 자동 참가합니다!
           </div>
-
-          <!-- Floating Kill/Event Feed -->
-          <div id="game-feed" class="game-feed"></div>
         </div>
 
         <!-- Live Scoreboard Sidebar -->

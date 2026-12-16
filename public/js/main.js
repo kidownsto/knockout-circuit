@@ -875,13 +875,6 @@ function renderGameHudTick(tick) {
     }
   }
 
-  // Feed items
-  const feedEl = $("game-feed");
-  feedEl.innerHTML = (tick.feed || [])
-    .slice(-4)
-    .map((f) => `<div class="feed-item ${f.tone || "info"}">${escapeHtml(f.text)}</div>`)
-    .join("");
-
   // Live sidebar leaderboard
   renderLiveSidebar(tick);
 }
