@@ -45,6 +45,17 @@ html, body {
   font-family: var(--font-pixel);
   letter-spacing: 0.01em;
   overflow-x: hidden;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+input,
+select {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 img.pixel-sprite,
@@ -2006,10 +2017,14 @@ kbd {
   box-shadow: 0 3px 0 var(--border-dark);
   font-size: 15px;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .touch-dash-btn {
+  position: relative;
   width: 110px;
   height: 110px;
   border-radius: 50%;
@@ -2025,6 +2040,27 @@ kbd {
   gap: 2px;
   cursor: pointer;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Generous invisible outer tap zone so frantic off-center DASH taps never miss or zoom */
+.touch-dash-btn::before {
+  content: "";
+  position: absolute;
+  inset: -16px;
+  border-radius: 50%;
+}
+
+.touch-dash-btn *,
+.touch-emote-btn *,
+.touch-joy-zone * {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .touch-dash-btn .dash-bolt {
@@ -2065,6 +2101,21 @@ kbd {
 .touch-dash-btn.pressed {
   animation: none;
   transform: scale(0.93) translateY(3px);
+}
+
+#view-game,
+#view-game .game-shell,
+#view-game .canvas-stage,
+#game-canvas {
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#view-game .game-hud-top button {
+  touch-action: manipulation;
 }
 
 body.touch-mode .game-controls-bar {

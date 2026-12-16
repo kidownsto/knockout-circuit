@@ -123,7 +123,8 @@ async function toggleFullscreen() {
 
 function fitGameViewport() {
   const vv = window.visualViewport;
-  const vh = Math.round(vv ? vv.height : window.innerHeight);
+  const rawVh = vv ? (vv.scale > 1.02 ? vv.height * vv.scale : vv.height) : window.innerHeight;
+  const vh = Math.round(rawVh);
   if (vh > 0) {
     document.documentElement.style.setProperty("--app-h", `${vh}px`);
   }
