@@ -297,7 +297,13 @@ export class ArenaRenderer {
           st.dustCd -= dt;
           if (st.dustCd <= 0) {
             const meta = getCharacterMeta(p.avatarIdx ?? 0);
-            if (meta.special && meta.trailColors) {
+            if (p.crown) {
+              // Blazing golden royal sparkle trail so the crown holder pops across the entire arena!
+              st.dustCd = p.dashing ? 0.028 : 0.055;
+              const crownCols = ["#ffcc00", "#fff3bf", "#ff922b"];
+              const c1 = crownCols[Math.floor(Math.random() * crownCols.length)];
+              this._spawnStepDust(p.x + (Math.random() - 0.5) * 14, p.y, c1);
+            } else if (meta.special && meta.trailColors) {
               // Deluxe hidden character custom colored sparkle trail!
               st.dustCd = p.dashing ? 0.032 : 0.11;
               const col = meta.trailColors[Math.floor(Math.random() * meta.trailColors.length)];
@@ -397,18 +403,32 @@ export class ArenaRenderer {
       ctx.restore();
     }
 
-    // 3. Draw animated pixel characters (sorted by Y for clean retro 2.5D depth!)
+    // 2.5 Crown Keep: radiant floor spotlight, vertical light pillar & radar pulse beneath the crown holder!
+    if (gameId === "crown_keep") {
+      const crownHolder = (this.tick.players || []).find((p) => p.crown && p.alive);
+      if (crownHolder) {
+        const cpos = this._interpPos(crownHolder, alpha);
+        this._drawCrownSpotlight(ctx, cpos.x, cpos.y, crownHolder.invuln, now);
+      }
+    }
+
+    // 3. Draw animated pixel characters (crown holder ALWAYS sorted last so crowds never bury them!)
     const players = [...(this.tick.players || [])].sort((a, b) => {
       if (a.alive !== b.alive) return a.alive ? 1 : -1;
+      if (Boolean(a.crown) !== Boolean(b.crown)) return a.crown ? 1 : -1;
       return a.y - b.y;
     });
     let myOverlay = null;
+    let crownOverlay = null;
     for (const p of players) {
       if (!p.alive && p.fall >= 1) continue;
       const pos = this._interpPos(p, alpha);
       const info = this._drawPlayer(ctx, p, pos.x, pos.y, now, gameId);
       if (p.id === this.myId && p.alive && info) {
         myOverlay = info;
+      }
+      if (gameId === "crown_keep" && p.crown && p.alive && info) {
+        crownOverlay = info;
       }
     }
 
@@ -417,6 +437,11 @@ export class ArenaRenderer {
     if (gameId === "red_light") this._drawRedLightForeground(ctx, map);
     if (gameId === "crown_keep") this._drawCrownForeground(ctx, map, now);
     if (gameId === "monster_chase") this._drawMonsterForeground(ctx, map, alpha, now);
+
+    // 4.4 Always draw Crown Holder beacon, oversized crown & nameplate on top of ALL players!
+    if (crownOverlay) {
+      this._drawCrownHolderOverlay(ctx, crownOverlay, now);
+    }
 
     // 4.5 Always draw local player's enlarged nameplate & indicator on top so crowds never hide you!
     if (myOverlay) {
@@ -1355,6 +1380,135 @@ export class ArenaRenderer {
     }
   }
 
+  _drawCrownSpotlight(ctx, x, y, isGhost, now) {
+    const cx = Math.round(x);
+    const cy = Math.round(y);
+    ctx.save();
+
+    // 1. Subtle vertical royal spotlight pillar reaching upward so you spot the holder across 8 players instantly
+    const beamGrad = ctx.createLinearGradient(cx, Math.max(0, cy - 220), cx, cy + 28);
+    if (isGhost) {
+      beamGrad.addColorStop(0, "rgba(99, 230, 190, 0)");
+      beamGrad.addColorStop(1, "rgba(99, 230, 190, 0.22)");
+    } else {
+      beamGrad.addColorStop(0, "rgba(255, 212, 59, 0)");
+      beamGrad.addColorStop(1, "rgba(255, 212, 59, 0.24)");
+    }
+    ctx.fillStyle = beamGrad;
+    ctx.fillRect(cx - 26, Math.max(0, cy - 220), 52, Math.min(248, cy + 28));
+
+    // 2. Radiant golden floor spotlight circle
+    const glowR = 62 + Math.round(Math.sin(now * 0.008) * 5);
+    const spotGrad = ctx.createRadialGradient(cx, cy + 4, 8, cx, cy + 4, glowR);
+    if (isGhost) {
+      spotGrad.addColorStop(0, "rgba(99, 230, 190, 0.48)");
+      spotGrad.addColorStop(0.55, "rgba(255, 204, 0, 0.22)");
+      spotGrad.addColorStop(1, "rgba(99, 230, 190, 0)");
+    } else {
+      spotGrad.addColorStop(0, "rgba(255, 230, 102, 0.52)");
+      spotGrad.addColorStop(0.55, "rgba(255, 176, 0, 0.24)");
+      spotGrad.addColorStop(1, "rgba(255, 204, 0, 0)");
+    }
+    ctx.fillStyle = spotGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy + 4, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Animated expanding radar ring pulsing outward every 0.85s
+    const phase = (now % 850) / 850;
+    const pulseR = Math.round(24 + phase * 48);
+    ctx.strokeStyle = isGhost ? "#63e6be" : "#ffcc00";
+    ctx.globalAlpha = Math.max(0, (1 - phase) * 0.85);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy + 4, pulseR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  _drawCrownHolderOverlay(ctx, { p, rx, ry, drawSize, jumpLift }, now) {
+    const isMe = p.id === this.myId;
+    const isGhost = Boolean(p.invuln);
+    const bob = Math.round(Math.sin(now * 0.011) * 4);
+    const crownW = 42;
+    const crownH = 32;
+    const crownX = rx - Math.round(crownW / 2);
+    const crownY = ry - Math.round(drawSize * 0.92) - jumpLift - 12 + bob;
+
+    ctx.save();
+
+    // 1. Crisp 4-corner royal target brackets around the crown holder
+    const pad = Math.round(drawSize * 0.64) + (Math.floor(now / 150) % 2 === 0 ? 3 : 0);
+    const topY = ry - Math.round(drawSize * 0.62) - jumpLift - 4;
+    const botY = ry + Math.round(drawSize * 0.46) - jumpLift + 4;
+    const bLen = 10;
+    ctx.strokeStyle = isGhost ? "#63e6be" : "#fff3bf";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    // Top-left
+    ctx.moveTo(rx - pad, topY + bLen); ctx.lineTo(rx - pad, topY); ctx.lineTo(rx - pad + bLen, topY);
+    // Top-right
+    ctx.moveTo(rx + pad - bLen, topY); ctx.lineTo(rx + pad, topY); ctx.lineTo(rx + pad, topY + bLen);
+    // Bottom-left
+    ctx.moveTo(rx - pad, botY - bLen); ctx.lineTo(rx - pad, botY); ctx.lineTo(rx - pad + bLen, botY);
+    // Bottom-right
+    ctx.moveTo(rx + pad - bLen, botY); ctx.lineTo(rx + pad, botY); ctx.lineTo(rx + pad, botY - bLen);
+    ctx.stroke();
+
+    // 2. Oversized 42x32 pixel crown with soft glow backing (always on top of crowds!)
+    ctx.fillStyle = isGhost ? "rgba(99, 230, 190, 0.30)" : "rgba(255, 204, 0, 0.34)";
+    ctx.fillRect(crownX - 4, crownY - 4, crownW + 8, crownH + 8);
+    ctx.drawImage(sprites.crown, crownX, crownY, crownW, crownH);
+
+    // 3. High-contrast overhead beacon pill ("▼ 왕관" or "무적 통과")
+    const tagY = crownY - 14;
+    const tagText = isGhost ? "무적 통과!" : "▼ 왕관";
+    ctx.font = `bold 12px ${PIXEL_FONT}`;
+    const tagW = Math.max(54, Math.ceil(ctx.measureText(tagText).width) + 14);
+    const tagH = 18;
+    const tx = rx - Math.round(tagW / 2);
+    const ty = tagY - Math.round(tagH / 2);
+    const blink = Math.floor(now / 180) % 2 === 0;
+
+    ctx.fillStyle = "#120c1c";
+    ctx.fillRect(tx - 2, ty - 2, tagW + 4, tagH + 4);
+    ctx.fillStyle = isGhost ? "#0b2e33" : blink ? "#ffcc00" : "#ff922b";
+    ctx.fillRect(tx, ty, tagW, tagH);
+    ctx.strokeStyle = isGhost ? "#63e6be" : "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(tx, ty, tagW, tagH);
+    ctx.fillStyle = isGhost ? "#c3fae8" : "#120c1c";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(tagText, rx, tagY + 1);
+
+    // 4. Always-on-top gold nameplate for non-self crown holder so chasers never cover their name!
+    if (!isMe) {
+      const label = `👑 ${p.name}`;
+      ctx.font = `bold 14px ${PIXEL_FONT}`;
+      const tw = Math.ceil(ctx.measureText(label).width);
+      const padX = 8;
+      const boxH = 22;
+      const py = ry + Math.round(drawSize * 0.44) + 13;
+      const bx = rx - Math.round(tw / 2) - padX;
+      const by = py - Math.round(boxH / 2);
+      ctx.fillStyle = "#120c1c";
+      ctx.fillRect(bx - 2, by - 2, tw + padX * 2 + 4, boxH + 4);
+      ctx.fillStyle = "#2b1c06";
+      ctx.fillRect(bx, by, tw + padX * 2, boxH);
+      ctx.strokeStyle = "#ffcc00";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, by, tw + padX * 2, boxH);
+      ctx.fillStyle = "#fff3bf";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, rx, py + 1);
+    }
+
+    ctx.restore();
+  }
+
   _drawCrownForeground(ctx, map, now) {
     const crown = map.crown;
     if (!crown || crown.holderId) return;
@@ -1362,9 +1516,9 @@ export class ArenaRenderer {
     const cx = Math.round(crown.x);
     const cy = Math.round(crown.y + bob);
     // Pixel pedestal shine
-    ctx.fillStyle = "rgba(255, 204, 0, 0.25)";
-    ctx.fillRect(cx - 20, cy - 16, 40, 32);
-    ctx.drawImage(sprites.crown, cx - 18, cy - 14, 36, 27);
+    ctx.fillStyle = "rgba(255, 204, 0, 0.30)";
+    ctx.fillRect(cx - 24, cy - 19, 48, 38);
+    ctx.drawImage(sprites.crown, cx - 21, cy - 16, 42, 32);
   }
 
   _drawPixelPillar(ctx, x, y, r) {
@@ -1531,8 +1685,8 @@ export class ArenaRenderer {
       ctx.fillRect(s2x - 2, s2y - 2, 4, 4);
     }
 
-    // Pixel Crown hovering above head (+ crisp "무적 통과" badge while phasing!)
-    if (p.crown && p.alive) {
+    // Non-Crown-Keep fallback crown icon (Crown Keep draws the oversized always-on-top beacon in _drawCrownHolderOverlay)
+    if (p.crown && p.alive && gameId !== "crown_keep") {
       const bob = Math.round(Math.sin(now * 0.01) * 3);
       ctx.drawImage(
         sprites.crown,
@@ -1541,22 +1695,6 @@ export class ArenaRenderer {
         28,
         21
       );
-      if (isCrownGhost) {
-        ctx.save();
-        ctx.globalAlpha = 0.95;
-        const gy = ry - Math.round(drawSize * 0.92) - jumpLift + bob - 13;
-        ctx.fillStyle = "#0b1e24";
-        ctx.fillRect(rx - 30, gy - 8, 60, 15);
-        ctx.strokeStyle = "#63e6be";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(rx - 30, gy - 8, 60, 15);
-        ctx.fillStyle = "#c3fae8";
-        ctx.font = `bold 10px ${PIXEL_FONT}`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("무적 통과", rx, gy);
-        ctx.restore();
-      }
     }
 
     // Stun indicator
@@ -1582,8 +1720,8 @@ export class ArenaRenderer {
       ctx.fillText(p.emote, rx, ey);
     }
 
-    // Compact retro pixel nameplate for OTHER players (local player's enlarged badge draws in top overlay pass)
-    if (p.alive && !isMe) {
+    // Compact retro pixel nameplate for OTHER players (local player & crown holder draw in top overlay pass)
+    if (p.alive && !isMe && !(gameId === "crown_keep" && p.crown)) {
       const fontSize = 12;
       const boxH = 18;
       const padX = 6;
@@ -1626,7 +1764,7 @@ export class ArenaRenderer {
     const boxH = 26;
     const padX = 10;
     ctx.font = `bold ${fontSize}px ${PIXEL_FONT}`;
-    const label = `★ ${p.name}`;
+    const label = p.crown ? `👑 ★ ${p.name}` : `★ ${p.name}`;
     const tw = Math.ceil(ctx.measureText(label).width);
     const py = ry + Math.round(drawSize * 0.48) + 16;
     const bx = rx - Math.round(tw / 2) - padX;
