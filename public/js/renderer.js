@@ -1060,32 +1060,34 @@ export class ArenaRenderer {
     ctx.lineWidth = 4;
     ctx.strokeRect(l, t, r - l, b - t);
 
-    // Top-center Retro Arcade Status Banner
-    let bannerText;
-    let bannerCol;
-    if (stage === "MUSIC") {
-      bannerText = `♪ WAVE ${wave} — 음악 중! (곧 의자 ${map.nextChairs || 1}개 등장) ♪`;
-      bannerCol = "#d0bfff";
-    } else if (stage === "SCRAMBLE") {
-      bannerText = `🪑 의자 ${(map.chairs || []).length}개 오픈! 남은 시간 ${timer.toFixed(1)}초`;
-      bannerCol = timer <= 1.6 ? "#ff3b5c" : "#ffcc00";
-    } else {
-      bannerText = `⚡ WAVE ${wave} 심판! 의자 밖 전원 탈락! ⚡`;
-      bannerCol = "#ff3b5c";
+    // Top-center Retro Arcade Status Banner (shown only during active PLAYING, never during countdown!)
+    if (this.tick?.phase !== "INTRO") {
+      let bannerText;
+      let bannerCol;
+      if (stage === "MUSIC") {
+        bannerText = `♪ WAVE ${wave} — 음악 중! (곧 의자 ${map.nextChairs || 1}개 등장) ♪`;
+        bannerCol = "#d0bfff";
+      } else if (stage === "SCRAMBLE") {
+        bannerText = `🪑 의자 ${(map.chairs || []).length}개 오픈! 남은 시간 ${timer.toFixed(1)}초`;
+        bannerCol = timer <= 1.6 ? "#ff3b5c" : "#ffcc00";
+      } else {
+        bannerText = `⚡ WAVE ${wave} 심판! 의자 밖 전원 탈락! ⚡`;
+        bannerCol = "#ff3b5c";
+      }
+      ctx.fillStyle = "#141020";
+      ctx.fillRect(WORLD_W / 2 - 220, 10, 440, 38);
+      ctx.strokeStyle = "#08050f";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(WORLD_W / 2 - 220, 10, 440, 38);
+      ctx.strokeStyle = bannerCol;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(WORLD_W / 2 - 220, 10, 440, 38);
+      ctx.fillStyle = bannerCol;
+      ctx.font = `bold 15px ${PIXEL_FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(bannerText, WORLD_W / 2, 29);
     }
-    ctx.fillStyle = "#141020";
-    ctx.fillRect(WORLD_W / 2 - 220, 10, 440, 38);
-    ctx.strokeStyle = "#08050f";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(WORLD_W / 2 - 220, 10, 440, 38);
-    ctx.strokeStyle = bannerCol;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(WORLD_W / 2 - 220, 10, 440, 38);
-    ctx.fillStyle = bannerCol;
-    ctx.font = `bold 15px ${PIXEL_FONT}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(bannerText, WORLD_W / 2, 29);
 
     // Draw Safe Zone Chairs!
     const blink = Math.floor(now / 150) % 2 === 0;
@@ -1193,51 +1195,53 @@ export class ArenaRenderer {
     ctx.lineWidth = 4;
     ctx.strokeRect(l, t, r - l, b - t);
 
-    // Top Retro Arcade Status Banner
+    // Top Retro Arcade Status Banner (shown only during active PLAYING, never during countdown!)
     const monsters = Array.isArray(map.monsters)
       ? map.monsters
       : map.monster
       ? [map.monster]
       : [];
-    const mCount = monsters.length;
-    const anyCharging = monsters.some((m) => m.state === "CHARGE");
-    const anyTelegraph = monsters.some((m) => m.state === "TELEGRAPH");
-    const allSleeping = mCount > 0 && monsters.every((m) => m.state === "SLEEP");
+    if (this.tick?.phase !== "INTRO") {
+      const mCount = monsters.length;
+      const anyCharging = monsters.some((m) => m.state === "CHARGE");
+      const anyTelegraph = monsters.some((m) => m.state === "TELEGRAPH");
+      const allSleeping = mCount > 0 && monsters.every((m) => m.state === "SLEEP");
 
-    let bannerText =
-      mCount >= 2
-        ? `🚨 괴물 ${mCount}마리 추격 중! (RAGE Lv.${rage}) 🚨`
-        : `👾 RAGE Lv.${rage} — 괴물을 피해 끝까지 도망치세요!`;
-    let bannerCol = mCount >= 2 ? "#ff6b6b" : "#d0bfff";
-    if (allSleeping) {
-      bannerText = "👾 괴물이 곧 깨어납니다! 거리를 벌리세요!";
-      bannerCol = "#ffcc00";
-    } else if (anyTelegraph) {
-      bannerText =
+      let bannerText =
         mCount >= 2
-          ? `⚠️ 괴물 ${mCount}마리 · 돌진 예고! 옆으로 피하세요! ⚠️`
-          : "⚠️ 괴물 돌진 예고! 옆으로 피하세요! ⚠️";
-      bannerCol = "#ff3b5c";
-    } else if (anyCharging) {
-      bannerText = mCount >= 2 ? `💥 괴물 ${mCount}마리 맹돌진!! 💥` : "💥 괴물 맹돌진!! 💥";
-      bannerCol = "#ff3b5c";
-    } else if (rage >= 4) {
-      bannerText = `🔥 괴물 ${mCount}마리 광폭화 (BERSERK)! 끝까지 버티세요! 🔥`;
-      bannerCol = "#ff6b6b";
+          ? `🚨 괴물 ${mCount}마리 추격 중! (RAGE Lv.${rage}) 🚨`
+          : `👾 RAGE Lv.${rage} — 괴물을 피해 끝까지 도망치세요!`;
+      let bannerCol = mCount >= 2 ? "#ff6b6b" : "#d0bfff";
+      if (allSleeping) {
+        bannerText = "👾 괴물이 곧 깨어납니다! 거리를 벌리세요!";
+        bannerCol = "#ffcc00";
+      } else if (anyTelegraph) {
+        bannerText =
+          mCount >= 2
+            ? `⚠️ 괴물 ${mCount}마리 · 돌진 예고! 옆으로 피하세요! ⚠️`
+            : "⚠️ 괴물 돌진 예고! 옆으로 피하세요! ⚠️";
+        bannerCol = "#ff3b5c";
+      } else if (anyCharging) {
+        bannerText = mCount >= 2 ? `💥 괴물 ${mCount}마리 맹돌진!! 💥` : "💥 괴물 맹돌진!! 💥";
+        bannerCol = "#ff3b5c";
+      } else if (rage >= 4) {
+        bannerText = `🔥 괴물 ${mCount}마리 광폭화 (BERSERK)! 끝까지 버티세요! 🔥`;
+        bannerCol = "#ff6b6b";
+      }
+      ctx.fillStyle = "#141020";
+      ctx.fillRect(WORLD_W / 2 - 245, 10, 490, 38);
+      ctx.strokeStyle = "#08050f";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(WORLD_W / 2 - 245, 10, 490, 38);
+      ctx.strokeStyle = bannerCol;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(WORLD_W / 2 - 245, 10, 490, 38);
+      ctx.fillStyle = bannerCol;
+      ctx.font = `bold 14.5px ${PIXEL_FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(bannerText, WORLD_W / 2, 29);
     }
-    ctx.fillStyle = "#141020";
-    ctx.fillRect(WORLD_W / 2 - 245, 10, 490, 38);
-    ctx.strokeStyle = "#08050f";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(WORLD_W / 2 - 245, 10, 490, 38);
-    ctx.strokeStyle = bannerCol;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(WORLD_W / 2 - 245, 10, 490, 38);
-    ctx.fillStyle = bannerCol;
-    ctx.font = `bold 14.5px ${PIXEL_FONT}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(bannerText, WORLD_W / 2, 29);
 
     // Speed Boost Pads (4 flank pads with ready/cooldown visual)
     const blink = Math.floor(now / 180) % 2 === 0;

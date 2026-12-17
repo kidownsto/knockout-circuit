@@ -371,7 +371,7 @@ class Room:
         participants = self.active_players()
         self.current_game = create_game(game_id, participants, self.config.mode)
         self.phase = "INTRO"
-        self.phase_timer = 3.0
+        self.phase_timer = 5.0
 
     def _enter_playing(self) -> None:
         # Guarantee every human player starts completely stationary unless actively pressing a control
@@ -541,6 +541,7 @@ class Room:
                         else:
                             self._enter_intro()
                             await self.broadcast_room_state()
+                            await self.broadcast_tick([])
 
                 if self.phase in ("INTRO", "PLAYING"):
                     await self.broadcast_tick(events)

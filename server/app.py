@@ -70,8 +70,17 @@ def _render_html_with_integrations(file_path: Path) -> str:
     return html
 
 
+@web.middleware
+async def _no_cache_frontend_middleware(request: web.Request, handler):
+    resp = await handler(request)
+    p = request.path
+    if p == "/" or p.endswith((".html", ".css", ".js")):
+        resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return resp
+
+
 def create_app(port: int = 8000, stats_path: Path | None = None) -> web.Application:
-    app = web.Application()
+    app = web.Application(middlewares=[_no_cache_frontend_middleware])
     manager = RoomManager()
     stats = StatsTracker(stats_path if stats_path is not None else (DATA_DIR / "stats.json"))
     lan_ip = detect_lan_ip()
@@ -265,6 +274,7 @@ def create_app(port: int = 8000, stats_path: Path | None = None) -> web.Applicat
                             }
                         )
                         await room.broadcast_room_state()
+                        await room.broadcast_tick([])
 
                     elif mtype == "join_room":
                         code = (data.get("code") or "").strip().upper()
@@ -378,6 +388,7 @@ def create_app(port: int = 8000, stats_path: Path | None = None) -> web.Applicat
                             else:
                                 stats.record_match_start(is_solo=len(current_room.human_players()) <= 1)
                                 await current_room.broadcast_room_state()
+                                await current_room.broadcast_tick([])
 
                     elif mtype == "skip_result":
                         p = current_room.players.get(player_id)

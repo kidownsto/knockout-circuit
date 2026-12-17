@@ -274,12 +274,12 @@ function handleServerMessage(msg) {
     const url = new URL(location.href);
     url.searchParams.set("room", msg.code);
     history.replaceState(null, "", url.toString());
-    const label = msg.soloDemo
-      ? "🤖 AI 봇 7명과 혼자 체험 경기를 바로 시작합니다! (3라운드)"
-      : msg.quickCreated
-      ? `공개방 ${msg.code}을(를) 새로 열었습니다! 봇을 추가하거나 유저를 기다려보세요.`
-      : `${msg.isPublic === false ? "비공개방" : "공개방"} ${msg.code}에 입장했습니다!`;
-    showToast(label, "success");
+    if (!msg.soloDemo) {
+      const label = msg.quickCreated
+        ? `공개방 ${msg.code}을(를) 새로 열었습니다! 봇을 추가하거나 유저를 기다려보세요.`
+        : `${msg.isPublic === false ? "비공개방" : "공개방"} ${msg.code}에 입장했습니다!`;
+      showToast(label, "success");
+    }
     return;
   }
 
@@ -307,12 +307,19 @@ function handleServerMessage(msg) {
       renderLobby(msg);
       sound.setBgm("lobby");
     } else if (msg.phase === "INTRO" || msg.phase === "PLAYING") {
+      // Clear any leftover lobby/join toast immediately so nothing blocks the arena!
+      const toastBox = $("toast-container");
+      if (toastBox) toastBox.innerHTML = "";
       setView("game");
       if (prevPhase !== "INTRO" && prevPhase !== "PLAYING") {
         renderer.resetVisuals();
       }
       if (msg.phase === "INTRO") {
         sound.stopBgm();
+        const introEl = $("intro-overlay");
+        const cdEl = $("intro-countdown");
+        if (introEl) introEl.classList.remove("hidden");
+        if (cdEl) cdEl.textContent = String(Math.max(1, Math.ceil(msg.phaseTimer || 5)));
       }
       renderGameChromeFromRoom(msg);
     } else if (msg.phase === "ROUND_RESULT") {
