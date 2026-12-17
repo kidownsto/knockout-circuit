@@ -263,7 +263,11 @@ class Player:
         self.last_hit_time = -10.0
         self.checkpoint_x = 90.0
         self.has_crown = False
+        self.input_dx = 0.0
+        self.input_dy = 0.0
         self.dash_requested = False
+        self.dash_dir_x = 0.0
+        self.dash_dir_y = 0.0
         self.bot_memory.clear()
 
     def reset_match_stats(self) -> None:

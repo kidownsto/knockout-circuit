@@ -183,10 +183,45 @@ def test_red_light_irregular_signal_variance():
     greens = [game._next_green_duration() for _ in range(120)]
     yellows = [game._next_yellow_duration() for _ in range(120)]
     reds = [game._next_red_duration() for _ in range(120)]
-    # Wide unpredictable span across short fake-outs and long holds
-    assert min(greens) < 0.75 and max(greens) > 2.3
-    assert min(yellows) < 0.36 and max(yellows) > 0.78
-    assert min(reds) < 0.95 and max(reds) > 2.5
+    # Wide unpredictable span while keeping fair minimum reaction time on short bursts
+    assert 0.84 <= min(greens) < 1.10 and max(greens) > 2.5
+    assert 0.45 <= min(yellows) < 0.55 and max(yellows) > 0.88
+    assert 0.84 <= min(reds) < 1.15 and max(reds) > 2.5
+
+
+def test_round_start_clears_stale_player_input_so_idle_player_stays_still():
+    async def run():
+        for game_id in ("sumo_ring", "monster_chase"):
+            room = Room("DRFT")
+            dummy_ws = type("DummyWS", (), {"closed": True})()
+            human, err = room.add_human("h1", "테스터", dummy_ws, 0, 0)
+            assert human is not None and err is None
+            room.add_bot()
+            room.update_config({"mode": "ffa", "selectedGames": [game_id]})
+            ok, _ = room.start_match()
+            assert ok and room.phase == "INTRO"
+
+            # Simulate stale held input from previous round + accidental touch during INTRO countdown
+            human.input_dx = 1.0
+            human.input_dy = -0.7
+            human.dash_requested = True
+            room.handle_input(human.id, {"dx": -1.0, "dy": 0.5, "dash": True})
+            # Movement input during INTRO must be ignored
+            assert human.input_dx == 1.0
+
+            # Transition INTRO -> PLAYING must completely zero human input & velocity
+            room._enter_playing()
+            assert human.input_dx == 0.0 and human.input_dy == 0.0 and human.dash_requested is False
+            sx, sy = human.x, human.y
+            assert room.current_game is not None
+            participants = room.active_players()
+            for _ in range(20):
+                room.current_game.step(TICK_DT, participants)
+            assert abs(human.x - sx) < 0.01 and abs(human.y - sy) < 0.01
+            assert human.vx == 0.0 and human.vy == 0.0
+            room.stop_loop()
+
+    asyncio.run(run())
 
 
 def test_crown_keep_ghost_phase_and_speed_boost():

@@ -70,7 +70,7 @@ export class InputController {
         (e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (this._joyTouchId !== null) return;
+          if (!this.enabled || this._joyTouchId !== null) return;
           const t = e.changedTouches[0];
           if (!t) return;
           this._joyTouchId = t.identifier;
@@ -117,7 +117,7 @@ export class InputController {
           e.preventDefault();
           return;
         }
-        if (this._joyPointerId !== null) return;
+        if (!this.enabled || this._joyPointerId !== null) return;
         e.preventDefault();
         this._joyPointerId = e.pointerId;
         try {
@@ -357,8 +357,10 @@ export class InputController {
   }
 
   setEnabled(flag) {
+    const wasEnabled = this.enabled;
     this.enabled = flag;
     if (!flag) {
+      const hadDir = this.lastDx !== 0 || this.lastDy !== 0;
       this.keys.clear();
       this.joyDx = 0;
       this.joyDy = 0;
@@ -369,6 +371,14 @@ export class InputController {
       if (this.joyKnob) this.joyKnob.style.transform = "translate(0px, 0px)";
       this.lastDx = 0;
       this.lastDy = 0;
+      if (wasEnabled && hadDir) {
+        this.onSendInput({ type: "input", dx: 0, dy: 0 });
+      }
+    } else if (!wasEnabled) {
+      // Fresh round start: ensure server stays at zero unless player is actively holding a control right now
+      this.lastDx = 0;
+      this.lastDy = 0;
+      this._flushDirIfChanged();
     }
   }
 

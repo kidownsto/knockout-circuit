@@ -19,7 +19,7 @@ class RedLightGame(BaseMiniGame):
         self.bottom_y = WORLD_H - 65.0
 
         self.light: str = "GREEN"  # GREEN | YELLOW | RED
-        self.light_timer: float = random.uniform(0.75, 1.85)
+        self.light_timer: float = random.uniform(1.05, 2.05)
         self.red_started_at: float = -10.0
         self._last_green_tier: str = "mid"
         self.zaps: list[dict[str, Any]] = []
@@ -45,35 +45,35 @@ class RedLightGame(BaseMiniGame):
         self._finish_rank_counter = 0
 
     def _next_green_duration(self) -> float:
-        # Unpredictable short fake-outs, medium sprints, and long greedy baits
+        # Irregular short/mid/long bursts with fair minimum reaction window
         if self._last_green_tier == "short":
             weights = (0.18, 0.44, 0.38)
         elif self._last_green_tier == "long":
-            weights = (0.45, 0.37, 0.18)
+            weights = (0.42, 0.38, 0.20)
         else:
-            weights = (0.34, 0.36, 0.30)
+            weights = (0.30, 0.40, 0.30)
         tier = random.choices(["short", "mid", "long"], weights=weights, k=1)[0]
         self._last_green_tier = tier
         if tier == "short":
-            return random.uniform(0.45, 0.85)
+            return random.uniform(0.85, 1.25)
         if tier == "mid":
-            return random.uniform(1.05, 1.85)
-        return random.uniform(2.15, 3.05)
+            return random.uniform(1.40, 2.10)
+        return random.uniform(2.35, 3.20)
 
     def _next_yellow_duration(self) -> float:
-        tier = random.choices(["snap", "mid", "feint"], weights=(0.42, 0.36, 0.22), k=1)[0]
+        tier = random.choices(["snap", "mid", "feint"], weights=(0.38, 0.40, 0.22), k=1)[0]
         if tier == "snap":
-            return random.uniform(0.28, 0.42)
+            return random.uniform(0.46, 0.58)
         if tier == "mid":
-            return random.uniform(0.46, 0.64)
-        return random.uniform(0.70, 0.94)
+            return random.uniform(0.62, 0.78)
+        return random.uniform(0.84, 1.06)
 
     def _next_red_duration(self) -> float:
         tier = random.choices(["quick", "mid", "stare"], weights=(0.30, 0.40, 0.30), k=1)[0]
         if tier == "quick":
-            return random.uniform(0.68, 1.12)
+            return random.uniform(0.85, 1.25)
         if tier == "mid":
-            return random.uniform(1.30, 2.02)
+            return random.uniform(1.40, 2.05)
         return random.uniform(2.25, 3.05)
 
     def step(self, dt: float, players: list[Player]) -> bool:

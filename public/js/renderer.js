@@ -1748,6 +1748,20 @@ export class ArenaRenderer {
 
   _drawSelfOverlay(ctx, { p, rx, ry, drawSize, jumpLift }, now) {
     ctx.save();
+    // During pre-round 3-2-1 countdown, pulse a bright locator beacon around your own spawn!
+    if (this.tick && this.tick.phase === "INTRO") {
+      const phase = (now % 700) / 700;
+      const rad = Math.round(drawSize * 0.55 + phase * 36);
+      ctx.save();
+      ctx.strokeStyle = "#ffcc00";
+      ctx.globalAlpha = Math.max(0, (1 - phase) * 0.95);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(rx, ry - jumpLift, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // "ME" blinking pixel arrow above head (always on top of crowds!)
     if (!p.crown) {
       const arrowY = ry - Math.round(drawSize * 0.74) - jumpLift + (Math.floor(now / 240) % 2) * 3;

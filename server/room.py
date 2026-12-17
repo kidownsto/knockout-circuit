@@ -293,6 +293,14 @@ class Room:
         p = self.players.get(player_id)
         if not p or p.is_bot:
             return
+        # Allow emotes anytime in-game, but accept movement/dash ONLY during active PLAYING phase
+        emote_key = payload.get("emote")
+        if isinstance(emote_key, str) and emote_key in EMOTE_MAP:
+            p.emote = EMOTE_MAP[emote_key]
+            now = self.current_game.elapsed if self.current_game else 0.0
+            p.emote_until = now + 2.2
+        if self.phase != "PLAYING":
+            return
         if "dx" in payload:
             try:
                 p.input_dx = max(-1.0, min(1.0, float(payload["dx"])))
@@ -311,11 +319,6 @@ class Room:
             except (TypeError, ValueError):
                 p.dash_dir_x = 0.0
                 p.dash_dir_y = 0.0
-        emote_key = payload.get("emote")
-        if isinstance(emote_key, str) and emote_key in EMOTE_MAP:
-            p.emote = EMOTE_MAP[emote_key]
-            now = self.current_game.elapsed if self.current_game else 0.0
-            p.emote_until = now + 2.2
 
     # --- Match lifecycle ---
 
@@ -368,9 +371,17 @@ class Room:
         participants = self.active_players()
         self.current_game = create_game(game_id, participants, self.config.mode)
         self.phase = "INTRO"
-        self.phase_timer = 4.5
+        self.phase_timer = 3.0
 
     def _enter_playing(self) -> None:
+        # Guarantee every human player starts completely stationary unless actively pressing a control
+        for p in self.players.values():
+            if not p.is_bot:
+                p.input_dx = 0.0
+                p.input_dy = 0.0
+                p.dash_requested = False
+                p.vx = 0.0
+                p.vy = 0.0
         self.phase = "PLAYING"
         if self.current_game:
             self.current_game.emit("round_start", gameId=self.current_game.game_id)

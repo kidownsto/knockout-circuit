@@ -733,13 +733,6 @@ function renderGameChromeFromRoom(room) {
   const me = room.players.find((p) => p.id === state.playerId);
   const isSpec = Boolean(me && me.spectator);
   $("spectator-banner").classList.toggle("hidden", !isSpec);
-
-  // Intro overlay details
-  $("intro-round-label").textContent = `ROUND ${room.roundNumber} / ${room.totalRounds}`;
-  $("intro-icon").textContent = meta.icon;
-  $("intro-title").textContent = meta.title;
-  $("intro-summary").textContent = meta.summary;
-  $("intro-tip").textContent = `💡 ${meta.tip}`;
 }
 
 function renderGameHudTick(tick) {
@@ -757,9 +750,13 @@ function renderGameHudTick(tick) {
 
   if (isIntro) {
     const sec = Math.max(1, Math.ceil(tick.phaseTimer));
-    $("intro-countdown").textContent = String(sec);
+    const cdEl = $("intro-countdown");
     if (state.lastCountdownInt !== sec) {
       state.lastCountdownInt = sec;
+      cdEl.textContent = String(sec);
+      cdEl.style.animation = "none";
+      void cdEl.offsetWidth;
+      cdEl.style.animation = "";
       sound.countdown(false);
     }
   } else {
