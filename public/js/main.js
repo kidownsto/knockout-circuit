@@ -87,7 +87,14 @@ function syncFullscreenButtons() {
   const on = isFullscreenActive();
   document.querySelectorAll(".btn-fullscreen-toggle").forEach((btn) => {
     const compact = btn.closest(".game-hud-top") !== null;
-    btn.classList.toggle("btn-accent", on);
+    const isLobbyFs = btn.classList.contains("btn-lobby-fs");
+    if (isLobbyFs) {
+      btn.classList.toggle("btn-gold", !on);
+      btn.classList.toggle("btn-accent", on);
+      btn.classList.toggle("is-fs-active", on);
+    } else {
+      btn.classList.toggle("btn-accent", on);
+    }
     if (compact) {
       btn.textContent = on ? "🗗" : "⛶";
       btn.title = on ? "전체화면 종료" : "전체화면 전환 (탭바 숨김)";
