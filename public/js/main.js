@@ -2,7 +2,7 @@ import { AdManager } from "./ads.js";
 import { SoundEngine } from "./audio.js";
 import { InputController } from "./input.js";
 import { ArenaRenderer } from "./renderer.js";
-import { buildRoastShareText, saveRoastImage } from "./share.js";
+import { buildHomeShareText, buildLobbyInviteText, buildRoastShareText, saveRoastImage } from "./share.js?v=20261224";
 import { getCharacterMeta, getCharacterName, isSpecialCharacter, sprites } from "./sprites.js";
 
 const $ = (id) => document.getElementById(id);
@@ -44,6 +44,14 @@ function spriteImgHtml(avatarIdx, colorHex, pose = "idle", cls = "pixel-sprite")
 }
 
 // ==================== HELPERS ====================
+
+function trackEvent(eventName, params = {}) {
+  try {
+    if (typeof window.gtag === "function") {
+      window.gtag("event", eventName, params);
+    }
+  } catch {}
+}
 
 function showToast(msg, tone = "info") {
   const box = $("toast-container");
@@ -505,6 +513,7 @@ function saveNickname() {
 
 function createRoom(isPublic = true) {
   const name = saveNickname();
+  trackEvent("create_room", { visibility: isPublic ? "public" : "private" });
   ensureWs(() => {
     sendWs({
       type: "create_room",
@@ -519,6 +528,7 @@ function createRoom(isPublic = true) {
 function startSoloDemo() {
   const name = saveNickname();
   sound.uiClick();
+  trackEvent("solo_demo_start");
   ensureWs(() => {
     sendWs({
       type: "solo_demo",
@@ -531,6 +541,7 @@ function startSoloDemo() {
 
 function quickJoinPublic() {
   const name = saveNickname();
+  trackEvent("join_room", { method: "quick" });
   ensureWs(() => {
     sendWs({
       type: "quick_join",
@@ -548,6 +559,7 @@ function joinRoomByCode(rawCode) {
     return;
   }
   const name = saveNickname();
+  trackEvent("join_room", { method: "code" });
   ensureWs(() => {
     sendWs({
       type: "join_room",
@@ -582,7 +594,7 @@ function renderLobby(room) {
   }
   const inviteBtn = $("btn-copy-invite");
   if (inviteBtn) {
-    inviteBtn.textContent = isPub ? "🔗 초대 링크 복사" : "🔗 지인 초대 링크 복사";
+    inviteBtn.textContent = isPub ? "💬 카톡 초대 복사" : "💬 지인 카톡 초대 복사";
   }
 
   $("host-roster-tools").classList.toggle("hidden", !host);
@@ -1263,10 +1275,20 @@ function wireEvents() {
     if (e.key === "Enter") joinRoomByCode($("input-room-code").value);
   });
   $("btn-refresh-rooms").onclick = fetchServerInfo;
-  $("btn-copy-home-url").onclick = () => copyText($("home-lan-url").textContent, "접속 주소를 복사했습니다!");
+  $("btn-copy-home-url").onclick = () => {
+    const rawUrl = ($("home-lan-url").textContent || "").trim() || "https://8inparty.kr";
+    trackEvent("copy_home_share");
+    copyText(buildHomeShareText(rawUrl), "💬 단톡방 추천 문구와 링크를 복사했습니다!");
+  };
 
   // Lobby controls
-  $("btn-copy-invite").onclick = () => copyText(getInviteUrl(), "초대 링크를 복사했습니다! 친구·가족에게 공유하세요.");
+  $("btn-copy-invite").onclick = () => {
+    trackEvent("copy_invite", { is_public: state.room?.config?.isPublic !== false });
+    copyText(
+      buildLobbyInviteText(getInviteUrl(), state.room),
+      "💬 카톡 초대 문구와 링크를 복사했습니다! 단톡방에 붙여넣기하세요!"
+    );
+  };
   $("btn-toggle-visibility").onclick = () => {
     if (!isHost() || !state.room) return;
     sendWs({ type: "update_config", isPublic: !state.room.config.isPublic });
@@ -1275,7 +1297,13 @@ function wireEvents() {
   $("btn-add-bot").onclick = () => sendWs({ type: "add_bot" });
   $("btn-remove-bot").onclick = () => sendWs({ type: "remove_bot" });
   $("btn-shuffle-teams").onclick = () => sendWs({ type: "shuffle_teams" });
-  $("btn-start-match").onclick = () => sendWs({ type: "start_match" });
+  $("btn-start-match").onclick = () => {
+    trackEvent("match_start", {
+      mode: state.room?.config?.mode || "ffa",
+      players: (state.room?.players || []).length,
+    });
+    sendWs({ type: "start_match" });
+  };
   $("btn-skip-result").onclick = () => sendWs({ type: "skip_result" });
   $("btn-return-lobby").onclick = () => {
     ads.showPostMatchAd(() => {
@@ -1290,6 +1318,9 @@ function wireEvents() {
       saveRoastBtn.disabled = true;
       try {
         const res = await saveRoastImage(state.room);
+        if (res.ok) {
+          trackEvent("save_roast_image", { mode: state.room?.lastRoundResult?.mode || "ffa" });
+        }
         if (res.ok && res.mode === "download") {
           showToast("📸 꼴찌 인증샷 PNG가 저장되었습니다! 단톡방에 공유해보세요!", "success");
         } else if (res.ok && res.mode === "share") {
@@ -1308,7 +1339,11 @@ function wireEvents() {
     shareRoastTextBtn.onclick = () => {
       sound.uiClick();
       const text = buildRoastShareText(state.room);
-      copyText(text, "💬 꼴찌 결과가 복사되었습니다! 카톡·단톡방에 붙여넣기하세요!");
+      trackEvent("share_roast_text", {
+        mode: state.room?.lastRoundResult?.mode || "ffa",
+        has_penalty: Boolean((state.room?.lastRoundResult?.penaltyText || "").trim()),
+      });
+      copyText(text, "💬 카톡·단톡방 결과 문구가 복사되었습니다! 그대로 붙여넣기하세요!");
     };
   }
 

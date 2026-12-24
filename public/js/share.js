@@ -47,21 +47,35 @@ export function buildRoastShareText(room) {
   const info = _extractSummary(room);
   const url = "https://8inparty.kr";
   if (!info) {
-    return `🏆 서바이벌 8인의 전장 — 링크 하나로 8인 무료 커피내기 게임!\n👉 ${url}`;
+    return `☕ 서바이벌 8인의 전장 — 사다리타기 대신 링크 하나로 8인 무료 커피내기 게임!\n${url}`;
   }
+  const header = info.penalty
+    ? `☕ [서바이벌 8인의 전장] 오늘의 내기 결과!`
+    : `🏆 [서바이벌 8인의 전장] ${info.headline}`;
   const lines = [
-    `💀 [서바이벌 8인의 전장] ${info.headline}`,
-    `💩 꼴찌 당첨: ${info.victimName} (${info.victimSub})`,
+    header,
+    `🎯 당첨: ${info.victimName} (${info.victimSub})`,
   ];
   if (info.penalty) {
-    lines.push(`🎯 벌칙: ${info.penalty}`);
+    lines.push(`📌 벌칙: ${info.penalty}`);
   }
   if (info.topLabel) {
     lines.push(info.topLabel);
   }
-  lines.push(`"바보! 멍충이! 아무것두못하쥬~"`);
-  lines.push(`👉 무설치 8인 내기 게임 하러가기: ${url}`);
+  lines.push(`사다리타기 대신 무설치 8인 게임 한 판 👉`);
+  lines.push(url);
   return lines.join("\n");
+}
+
+export function buildLobbyInviteText(inviteUrl, room) {
+  const code = room?.code ? ` (방 코드: ${room.code})` : "";
+  const pen = (room?.config?.penaltyText || "").trim();
+  const penLine = pen ? `\n🎯 이번 판 내기: ${pen}` : "";
+  return `🎮 [서바이벌 8인의 전장] 8인 무설치 파티방 초대!${penLine}\n설치·로그인 없이 링크 누르면 바로 입장${code}\n${inviteUrl}`;
+}
+
+export function buildHomeShareText(url = "https://8inparty.kr") {
+  return `☕ 사다리타기 대신 8명이 직접 붙는 무설치 무료 커피내기 웹게임!\n링크만 열면 PC·모바일 동시 플레이 가능 👇\n${url}`;
 }
 
 function _drawBubble(ctx, x, y, text, hot = false) {
